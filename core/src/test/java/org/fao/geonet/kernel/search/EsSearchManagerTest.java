@@ -4,6 +4,8 @@ import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch._types.aggregations.*;
 import co.elastic.clients.elasticsearch.core.SearchRequest;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
+import co.elastic.clients.elasticsearch.core.search.Hit;
+import co.elastic.clients.elasticsearch.core.search.HitsMetadata;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,14 +18,22 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anySet;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
+import org.fao.geonet.ApplicationContextHolder;
 import org.fao.geonet.index.es.EsRestClient;
+import org.fao.geonet.kernel.setting.SettingInfo;
 import org.mockito.ArgumentCaptor;
 import org.jdom.Element;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.context.ConfigurableApplicationContext;
 
 import java.io.IOException;
 import java.util.*;
@@ -37,6 +47,53 @@ public class EsSearchManagerTest {
     public void setup() {
         this.instance = new EsSearchManager();
         this.objectMapper = new ObjectMapper();
+    }
+
+    @After
+    public void tearDown() {
+        ApplicationContextHolder.clear();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void getDocsChangeDateIsKeyedByTheRecordInternalId() throws Exception {
+        ConfigurableApplicationContext applicationContext = mock(ConfigurableApplicationContext.class);
+        SettingInfo settingInfo = mock(SettingInfo.class);
+        when(settingInfo.getSelectionMaxRecords()).thenReturn("1000");
+        when(applicationContext.getBean(SettingInfo.class)).thenReturn(settingInfo);
+        ApplicationContextHolder.set(applicationContext);
+
+        // The document id is the record UUID, which in some profiles contains a ':'.
+        Hit<Object> record = hit("my:uuid:with:colons",
+            Map.of("id", "123", "changeDate", "2026-01-01T10:00:00"));
+        Hit<Object> recordWithoutIdField = hit("another-uuid",
+            Map.of("changeDate", "2026-01-02T10:00:00"));
+
+        HitsMetadata<Object> hits = mock(HitsMetadata.class);
+        when(hits.hits()).thenReturn(List.of(record, recordWithoutIdField));
+        SearchResponse<Object> response = mock(SearchResponse.class);
+        when(response.hits()).thenReturn(hits);
+
+        EsRestClient mockEsRestClient = mock(EsRestClient.class);
+        when(mockEsRestClient.query(anyString(), anyString(), isNull(), anySet(), anyInt(), anyInt()))
+            .thenReturn(response);
+
+        EsSearchManager manager = new EsSearchManager();
+        manager.setClient(mockEsRestClient);
+
+        Map<String, String> docs = manager.getDocsChangeDate();
+
+        assertEquals(2, docs.size());
+        assertEquals("2026-01-01T10:00:00", docs.get("123"));
+        assertEquals("2026-01-02T10:00:00", docs.get("another-uuid"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Hit<Object> hit(String documentId, Map<String, Object> source) {
+        Hit<Object> hit = mock(Hit.class);
+        when(hit.id()).thenReturn(documentId);
+        when(hit.source()).thenReturn(source);
+        return hit;
     }
 
     @Test

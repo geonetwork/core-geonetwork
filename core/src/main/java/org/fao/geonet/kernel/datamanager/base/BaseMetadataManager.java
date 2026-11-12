@@ -264,7 +264,9 @@ public class BaseMetadataManager implements IMetadataManager {
         try (BatchingDeletionSubmitter submitter = new BatchingDeletionSubmitter()) {
             for (String id : docs.keySet()) {
                 LOGGER_DATA_MANAGER.debug("- removing record ({}) from index", id);
-                getSearchManager().deleteByQuery(String.format("+id:%s", id), submitter);
+                // Parsed as query_string syntax, where an unescaped ':' breaks the query.
+                getSearchManager().deleteByQuery(
+                    String.format("+id:%s", EsSearchManager.escapeQueryStringValue(id)), submitter);
             }
         }
     }

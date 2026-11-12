@@ -924,7 +924,13 @@ public class EsSearchManager implements ISearchManager {
             response.hits().hits().forEach(r -> {
                 Hit h = (Hit) r;
 
-                docs.put(h.id(), (String) objectMapper.convertValue(h.source(), Map.class).get(Geonet.IndexFieldNames.DATABASE_CHANGE_DATE));
+                Map<?, ?> source = objectMapper.convertValue(h.source(), Map.class);
+                // The document id is the record UUID, but callers match these keys
+                // against the database internal id, so key on the indexed id field.
+                Object recordId = source.get(Geonet.IndexFieldNames.ID);
+
+                docs.put(recordId != null ? recordId.toString() : h.id(),
+                    (String) source.get(Geonet.IndexFieldNames.DATABASE_CHANGE_DATE));
             });
         } catch (Exception e) {
             LOGGER.error("Error while collecting all documents: {}", e.getMessage(), e);
