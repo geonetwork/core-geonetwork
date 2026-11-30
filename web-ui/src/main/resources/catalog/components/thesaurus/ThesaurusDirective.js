@@ -1037,8 +1037,9 @@
                 }
 
                 element
-                  .on("itemRemoved", function () {
-                    if (!element.data(REPLACING_TAG)) {
+                  .on("itemRemoved", function (e) {
+                    // No item: Backspace/Delete in an empty input, nothing was removed
+                    if (e.item && !element.data(REPLACING_TAG)) {
                       clearValue();
                     }
                   })
