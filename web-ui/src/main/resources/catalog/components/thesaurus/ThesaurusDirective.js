@@ -968,6 +968,11 @@
               });
             };
 
+            // Removing the tag clears the value in all languages (itemRemoved -> clearValue).
+            // That is only wanted when the user removes it, so this flag is set on the
+            // inputs while the tag is replaced by code (syncTag, selectTag).
+            var REPLACING_TAG = "gnKeywordPickerReplacingTag";
+
             // Don't use removeAll, it fails when maxTags is set (isEnabled is undefined)
             var removeTags = function (input) {
               $.each(input.tagsinput("items").slice(), function (i, item) {
@@ -1003,7 +1008,6 @@
                 element.data("tagsinput").$container.addClass("gn-keyword-picker-tags");
 
                 // Value already in the record, also when it is not in the thesaurus
-                var syncingTag = false;
                 var syncTag = function () {
                   var tagsinput = element.data("tagsinput");
                   var value = element.val() || "";
@@ -1011,14 +1015,14 @@
                   if ((current ? current.value : "") === value) {
                     return;
                   }
-                  syncingTag = true;
+                  element.data(REPLACING_TAG, true);
                   if (current) {
                     tagsinput.remove(current, true);
                   }
                   if (value !== "") {
                     tagsinput.add({ value: value });
                   }
-                  syncingTag = false;
+                  element.data(REPLACING_TAG, false);
                 };
                 syncTag();
 
@@ -1034,7 +1038,7 @@
 
                 element
                   .on("itemRemoved", function () {
-                    if (!syncingTag) {
+                    if (!element.data(REPLACING_TAG)) {
                       clearValue();
                     }
                   })
@@ -1047,10 +1051,11 @@
             }
 
             var selectTag = function (keyword) {
-              var inputs = getTagsInputs();
+              var inputs = getTagsInputs().data(REPLACING_TAG, true);
               inputs.each(function () {
                 removeTags($(this));
               });
+              inputs.data(REPLACING_TAG, false);
               inputs.each(function () {
                 var input = $(this);
                 var value =
