@@ -649,11 +649,12 @@
     function (gnThesaurusService, $compile, $translate, $timeout, gnCurrentEdit) {
       return {
         restrict: "A",
+        require: "?ngModel",
         scope: {
           fauxMultilingual: "@fauxMultilingual", // we are doing our own multi-lingual support
           resetValue: "@?" //value to set when we receive the `resetValue` event.
         },
-        link: function (scope, element, attrs) {
+        link: function (scope, element, attrs, ngModel) {
           // customId is a property used to identify the input elements created by this instance of
           // the ThesaurusDirective. We can use it later in the resetValue event handler to retrieve
           // only these autocomplete inputs in case the DOM structure doesn't fit with what is expected.
@@ -665,6 +666,9 @@
           scope.max = gnThesaurusService.DEFAULT_NUMBER_OF_RESULTS;
           scope.fauxMultilingual = scope.fauxMultilingual === "true"; //default false
           scope.showHintsOnFocus = attrs.showHintsOnFocus === "true"; // displays all the values on focus and adds a dropdown caret icon, default shows only the selected value
+          // data-allow-free-text="false" accepts only values selected from the thesaurus,
+          // displayed as a tag. Removing the tag clears the field.
+          scope.allowFreeText = attrs.allowFreeText !== "false"; // default true
 
           // Configuration only required when using the directive in template fields.
           //
@@ -803,6 +807,20 @@
             var isMultilingualMode =
               $(element).closest("div[data-gn-multilingual-field]").size() === 1;
 
+            // This directive may depend on others and populate
+            // the same target input field for the attribute.
+            // Use a search instead of a scope element to cope with init order.
+            var getConceptIdInput = function () {
+              var container = isMultilingualMode
+                ? element.closest("div[data-gn-multilingual-field]")
+                : element.parent().parent();
+              return container.find(
+                scope.templateField
+                  ? "#" + scope.conceptIdElementName
+                  : "[name=" + scope.conceptIdElementName + "]"
+              );
+            };
+
             // When concept id attribute is set, then an extra input field is used.
             // Eg. in ISO schema, an Anchor element is used.
             // In such case, an xlink:href attribute store the concept id.
@@ -885,6 +903,26 @@
                   $compile(conceptIdElement)(scope)
                 );
               }
+
+              // The URL is only set from the thesaurus, so its field is hidden (the
+              // value is still submitted). The input is in the field added above,
+              // or in the attribute field of an existing Anchor rendered by the form.
+              if (!scope.allowFreeText) {
+                var conceptIdInput = getConceptIdInput();
+                var conceptIdRow = conceptIdInput.closest(
+                  ".gn-keyword-picker-concept-id, #gn-attr-" + scope.conceptIdElementName
+                );
+                (conceptIdRow.length ? conceptIdRow : conceptIdInput).addClass("hidden");
+              }
+            }
+
+            // The field attributes panel rendered by the form (URL, nil reason,
+            // link type buttons) is hidden too, the value comes from the thesaurus.
+            if (!scope.allowFreeText) {
+              element
+                .closest(".gn-field")
+                .find("div.well[id^='gn-attr-div_']")
+                .addClass("hidden");
             }
 
             if (scope.templateField) {
@@ -911,8 +949,123 @@
               $("#" + scope.conceptIdElementName).val(scope.templateFieldConceptIdValue);
             }
 
+            // With data-allow-free-text="false", the element is turned into a
+            // bootstrap tagsinput (like in the keyword selector) and typeahead runs
+            // on the tagsinput input. The element keeps the value sent to the server.
+            var getTagsInputs = function () {
+              var inputs = isMultilingualMode
+                ? element.closest("div[data-gn-multilingual-field]").find("input[lang]")
+                : scope.fauxMultilingual
+                ? element.parent().find("input[lang]")
+                : element;
+              return inputs.filter(function () {
+                return $(this).data("tagsinput");
+              });
+            };
+
+            // Don't use removeAll, it fails when maxTags is set (isEnabled is undefined)
+            var removeTags = function (input) {
+              $.each(input.tagsinput("items").slice(), function (i, item) {
+                input.tagsinput("remove", item);
+              });
+            };
+
+            // Removing a tag clears the value in all languages and the concept identifier
+            var clearValue = function () {
+              getTagsInputs().each(function () {
+                removeTags($(this));
+              });
+              if (scope.conceptIdElementName) {
+                getConceptIdInput().val("");
+              }
+              if (scope.templateField) {
+                scope.$apply(function () {
+                  scope.templateFieldValue = "";
+                  scope.templateFieldConceptIdValue = "";
+                  scope.xmlSnippet = buildTemplateXmlSnippet();
+                });
+              }
+            };
+
+            var typeaheadInput = element;
+            if (!scope.allowFreeText) {
+              if (!element.data("tagsinput")) {
+                element.tagsinput({
+                  itemValue: "value",
+                  itemText: "value",
+                  maxTags: 1
+                });
+                element.data("tagsinput").$container.addClass("gn-keyword-picker-tags");
+
+                // Value already in the record, also when it is not in the thesaurus
+                var syncingTag = false;
+                var syncTag = function () {
+                  var tagsinput = element.data("tagsinput");
+                  var value = element.val() || "";
+                  var current = tagsinput.items()[0];
+                  if ((current ? current.value : "") === value) {
+                    return;
+                  }
+                  syncingTag = true;
+                  if (current) {
+                    tagsinput.remove(current, true);
+                  }
+                  if (value !== "") {
+                    tagsinput.add({ value: value });
+                  }
+                  syncingTag = false;
+                };
+                syncTag();
+
+                // With ng-model (eg. in the multi entry combiner), the value
+                // is set after the tags input is created.
+                if (ngModel) {
+                  var render = ngModel.$render;
+                  ngModel.$render = function () {
+                    render();
+                    syncTag();
+                  };
+                }
+
+                element
+                  .on("itemRemoved", function () {
+                    if (!syncingTag) {
+                      clearValue();
+                    }
+                  })
+                  // Update the multilingual field "has data" flag
+                  .on("change", function () {
+                    element.triggerHandler("keyup");
+                  });
+              }
+              typeaheadInput = element.tagsinput("input");
+            }
+
+            var selectTag = function (keyword) {
+              var inputs = getTagsInputs();
+              inputs.each(function () {
+                removeTags($(this));
+              });
+              inputs.each(function () {
+                var input = $(this);
+                var value =
+                  isMultilingualMode || scope.fauxMultilingual
+                    ? keyword.props.values[
+                        gnCurrentEdit.allLanguages.code2iso["#" + input.attr("lang")]
+                      ]
+                    : keyword.label;
+                // If no value for the language, value is not set.
+                if (value) {
+                  input.tagsinput("add", { value: value });
+                }
+              });
+              typeaheadInput.typeahead("val", "");
+            };
+
             // Init typeahead
-            element
+            typeaheadInput
+              .typeahead("destroy")
+              .off(".gnKeywordPicker")
               .typeahead(
                 {
                   minLength: 0,
@@ -943,54 +1096,43 @@
                 }
               )
               .bind(
-                "typeahead:selected",
+                // Tab completion is a selection too when free text is not allowed
+                scope.allowFreeText
+                  ? "typeahead:selected.gnKeywordPicker"
+                  : "typeahead:selected.gnKeywordPicker typeahead:autocompleted.gnKeywordPicker",
                 $.proxy(function (obj, keyword) {
-                  var inputs = $(obj.currentTarget)
-                    .parent()
-                    .parent()
-                    .find("input.tt-input");
-                  if (
-                    (isMultilingualMode || scope.fauxMultilingual) &&
-                    inputs.size() > 0
-                  ) {
-                    for (var i = 0; i < inputs.size(); i++) {
-                      var input = inputs.get(i);
-                      var lang = input.getAttribute("lang");
-                      var value =
-                        keyword.props.values[
-                          gnCurrentEdit.allLanguages.code2iso["#" + lang]
-                        ];
-                      if (value) {
-                        $(input).typeahead("val", value);
-                        // this makes sure that angular knows the value has changed
-                        $(input).triggerHandler("input");
-                      }
-                      // If no value for the language, value is not set.
-                    }
+                  if (!scope.allowFreeText) {
+                    selectTag(keyword);
                   } else {
-                    $(obj.currentTarget).typeahead("val", keyword.label);
+                    var inputs = $(obj.currentTarget)
+                      .parent()
+                      .parent()
+                      .find("input.tt-input");
+                    if (
+                      (isMultilingualMode || scope.fauxMultilingual) &&
+                      inputs.size() > 0
+                    ) {
+                      for (var i = 0; i < inputs.size(); i++) {
+                        var input = inputs.get(i);
+                        var lang = input.getAttribute("lang");
+                        var value =
+                          keyword.props.values[
+                            gnCurrentEdit.allLanguages.code2iso["#" + lang]
+                          ];
+                        if (value) {
+                          $(input).typeahead("val", value);
+                          // this makes sure that angular knows the value has changed
+                          $(input).triggerHandler("input");
+                        }
+                        // If no value for the language, value is not set.
+                      }
+                    } else {
+                      $(obj.currentTarget).typeahead("val", keyword.label);
+                    }
                   }
 
                   if (scope.conceptIdElementName) {
-                    var keywordKey = keyword.props.uri;
-                    // This directive may depend on others and populate
-                    // the same target input field for the attribute.
-                    // Use a search instead of a scope element to cope with init order.
-
-                    var insertionPoint = isMultilingualMode
-                      ? element.closest("div[data-gn-multilingual-field]")
-                      : element.parent().parent();
-
-                    var input;
-                    if (scope.templateField) {
-                      input = insertionPoint.find("#" + scope.conceptIdElementName);
-                    } else {
-                      input = insertionPoint.find(
-                        "[name=" + scope.conceptIdElementName + "]"
-                      );
-                    }
-
-                    input.val(keywordKey);
+                    getConceptIdInput().val(keyword.props.uri);
                   }
 
                   if (scope.templateField) {
@@ -1003,28 +1145,29 @@
                 }, $(element))
               );
 
+            if (!scope.allowFreeText) {
+              // Text typed but not selected from the thesaurus is not kept
+              typeaheadInput.on("typeahead:change.gnKeywordPicker", function () {
+                typeaheadInput.typeahead("val", "");
+              });
+            }
+
             scope.resetUrl = function () {
               if (scope.conceptIdElementName) {
-                var insertionPoint = isMultilingualMode
-                  ? element.closest("div[data-gn-multilingual-field]")
-                  : element;
-                var input = insertionPoint.find(
-                  "[name=" + scope.conceptIdElementName + "]"
-                );
-                input.val("");
+                getConceptIdInput().val("");
               }
             };
 
             // When clicking the element trigger input
             // to show autocompletion list.
             // https://github.com/twitter/typeahead.js/issues/798
-            element.on("typeahead:opened", function () {
-              var initial = element.val(),
+            typeaheadInput.on("typeahead:opened.gnKeywordPicker", function () {
+              var initial = typeaheadInput.val(),
                 ev = $.Event("keydown");
               ev.keyCode = ev.which = 40;
-              element.trigger(ev);
-              if (element.val() != initial) {
-                element.val("");
+              typeaheadInput.trigger(ev);
+              if (typeaheadInput.val() != initial) {
+                typeaheadInput.val("");
               }
               return true;
             });

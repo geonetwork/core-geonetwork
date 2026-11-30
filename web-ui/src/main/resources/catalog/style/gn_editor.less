@@ -1048,3 +1048,22 @@ gn-bounding-polygon {
     }
   }
 }
+
+/* Keyword picker with data-allow-free-text="false": value displayed as a tag (tagsinput) */
+.gn-keyword-picker-tags {
+  /* One row per language in multilingual fields */
+  display: block;
+  margin-bottom: 0;
+  &.bootstrap-tagsinput-max .twitter-typeahead {
+    display: none !important;
+  }
+  /* Not the multilingual language badge positioning (span.label) */
+  &.bootstrap-tagsinput span.tag.label {
+    position: static;
+    text-align: left;
+  }
+}
+/* Multilingual fields hide the inputs of the other languages */
+input.hidden + .gn-keyword-picker-tags {
+  display: none;
+}
