@@ -709,6 +709,9 @@
           scope.xmlSnippet = "";
 
           // respond to a parent asking me to reset
+          // Not needed with data-allow-free-text="false", so nothing is found below:
+          // the tag is already updated from the model by ngModel.$render (syncTag)
+          // and the typeahead input is always empty.
           scope.$on("resetValue", function (event, data) {
             setTimeout(function () {
               element
