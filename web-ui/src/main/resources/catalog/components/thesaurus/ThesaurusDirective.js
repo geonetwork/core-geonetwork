@@ -912,7 +912,9 @@
                 var conceptIdRow = conceptIdInput.closest(
                   ".gn-keyword-picker-concept-id, #gn-attr-" + scope.conceptIdElementName
                 );
-                (conceptIdRow.length ? conceptIdRow : conceptIdInput).addClass("hidden");
+                (conceptIdRow.length ? conceptIdRow : conceptIdInput).addClass(
+                  "gn-keyword-picker-hidden"
+                );
               }
             }
 
@@ -922,7 +924,7 @@
               element
                 .closest(".gn-field")
                 .find("div.well[id^='gn-attr-div_']")
-                .addClass("hidden");
+                .addClass("gn-keyword-picker-hidden");
             }
 
             if (scope.templateField) {
