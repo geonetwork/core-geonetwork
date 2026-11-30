@@ -1168,20 +1168,6 @@
                 getConceptIdInput().val("");
               }
             };
-
-            // When clicking the element trigger input
-            // to show autocompletion list.
-            // https://github.com/twitter/typeahead.js/issues/798
-            typeaheadInput.on("typeahead:opened.gnKeywordPicker", function () {
-              var initial = typeaheadInput.val(),
-                ev = $.Event("keydown");
-              ev.keyCode = ev.which = 40;
-              typeaheadInput.trigger(ev);
-              if (typeaheadInput.val() != initial) {
-                typeaheadInput.val("");
-              }
-              return true;
-            });
             initialized = true;
           };
 
