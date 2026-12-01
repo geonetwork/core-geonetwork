@@ -25,7 +25,6 @@ package org.fao.geonet.kernel.csw.services.getrecords.es;
 
 import static junit.framework.TestCase.assertEquals;
 
-import org.checkerframework.checker.units.qual.A;
 import org.elasticsearch.search.sort.FieldSortBuilder;
 import org.elasticsearch.search.sort.SortBuilder;
 import org.fao.geonet.constants.Geonet;
