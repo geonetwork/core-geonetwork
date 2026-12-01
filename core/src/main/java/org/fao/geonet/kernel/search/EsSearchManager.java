@@ -372,9 +372,15 @@ public class EsSearchManager implements ISearchManager {
                 return;
             }
 
+            Collection<Object> fieldValues = booleanFields.contains(fieldName)
+                ? values.stream()
+                    .map(v -> (Object) parseBoolean(String.valueOf(v)))
+                    .collect(Collectors.toList())
+                : values;
+
             boolean isMultivaluedField = fieldName.startsWith(Geonet.IndexFieldNames.OP_PREFIX) || arrayFields.contains(fieldName)
-                || values.size() > 1;
-            fieldMap.put(fieldName, isMultivaluedField ? values.toArray() : values.iterator().next());
+                || fieldValues.size() > 1;
+            fieldMap.put(fieldName, isMultivaluedField ? fieldValues.toArray() : fieldValues.iterator().next());
         });
         return fieldMap;
     }
