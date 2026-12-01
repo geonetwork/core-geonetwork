@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../../../assets/images/geonetwork-logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1749,6 +1749,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#change-the-menu-order-in-the-metadata-editor-toolbar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change the menu order in the metadata editor toolbar
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#change-the-static-pages-order-in-the-footer" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2515,6 +2526,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#change-the-menu-order-in-the-metadata-editor-toolbar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change the menu order in the metadata editor toolbar
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#change-the-static-pages-order-in-the-footer" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2589,21 +2611,30 @@
 <p><strong>Page content file</strong>: For formats other than <strong>Web link</strong> or <strong>Email link</strong>, allows uploading a file with the HTML content / text to be displayed.</p>
 </li>
 <li>
+<p><strong>Window target</strong> (<code>target</code>): Available for <strong>Web link</strong> and <strong>HTML content displayed in a new browser tab</strong>. Leave empty for the default link behavior (usually a new tab; relative links in submenus open in the current page). Use <code>_self</code> to open in the current page, or a name such as <code>validator</code> to reuse the same window. With popup dimensions set, an empty target opens a new popup each time, equivalent to <code>_blank</code>.</p>
+</li>
+<li>
+<p><strong>Popup width / height</strong> (<code>windowWidth</code>, <code>windowHeight</code>): Optional positive integers in pixels, available for the same formats. Setting either dimension requests a popup window instead of a tab. Use <code>_blank</code> or a named target for popups. For example, target <code>validator</code>, width <code>1000</code>, and height <code>700</code> opens a reusable validator popup. Leave both dimensions empty for normal links. Browsers may adjust dimensions or block popups; modified clicks retain normal browser behavior.</p>
+</li>
+</ul>
+<p>These settings apply to standalone links and submenu items in all static-page menu sections, including the metadata editor. Record placeholders such as <code>{uuid}</code> and <code>{id}</code> are resolved before opening the window.</p>
+<ul>
+<li>
 <p><strong>Page content</strong>: For formats other than <strong>Web link</strong> or <strong>Email link</strong>, allows editing the HTML / text content to display.</p>
 </li>
 <li>
-<p><strong>Page section</strong>: Section of the page to display the link. Currently implemented sections are <code>TOP</code> (top menu of the main page), <code>FOOTER</code> (footer of the main page), and <code>RECORD_VIEW_MENU</code> (toolbar shown on the record view page).</p>
+<p><strong>Page section</strong>: Section of the page to display the link. Currently implemented sections are <code>TOP</code> (top menu of the main page), <code>FOOTER</code> (footer of the main page), <code>RECORD_VIEW_MENU</code> (toolbar shown on the record view page), and <code>RECORD_EDITOR_MENU</code> (toolbar shown in the metadata editor).</p>
 </li>
 <li>
-<p><strong>Workflow visibility (<code>RECORD_VIEW_MENU</code> only)</strong>: Controls whether a page is shown for each workflow state.</p>
+<p><strong>Workflow visibility (<code>RECORD_VIEW_MENU</code> and <code>RECORD_EDITOR_MENU</code> only)</strong>: Controls whether a page is shown for each workflow state.</p>
 </li>
 <li>
-<p><code>showWhenWorkflowDisabled</code></p>
+<p><code>showWhenWorkflowDisabled</code> (<code>RECORD_VIEW_MENU</code> and <code>RECORD_EDITOR_MENU</code>)</p>
 </li>
-<li><code>showOnApproved</code></li>
-<li><code>showOnNonApproved</code></li>
+<li><code>showOnApproved</code> (<code>RECORD_VIEW_MENU</code> only)</li>
+<li><code>showOnNonApproved</code> (<code>RECORD_VIEW_MENU</code> only)</li>
 </ul>
-<p>These options default to <code>true</code> (backward compatible).</p>
+<p>These options default to <code>true</code> (backward compatible). In the metadata editor, approval status is not taken into account because an approved copy cannot be edited.</p>
 <ul>
 <li>
 <p><strong>Status</strong>: Defines which users can see the link.</p>
@@ -2678,6 +2709,35 @@
 </span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w"> </span><span class="s2">"gn-recordview-download-menu"</span><span class="p">,</span>
 </span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w"> </span><span class="s2">"gn-recordview-display-menu"</span><span class="p">]</span>
 </span></code></pre></div>
+<h2 id="change-the-menu-order-in-the-metadata-editor-toolbar">Change the menu order in the metadata editor toolbar</h2>
+<p>The metadata editor toolbar works the same way as the record view toolbar. Static pages can be inserted between the default editor actions. This can be configured in <strong>Admin Console</strong> &rarr; <strong>Settings</strong> &rarr; <strong>User interface</strong>, in the <strong>Record Editor custom menu items</strong> section.</p>
+<p>To add a static page to this area, create it first with the <strong>Page section</strong> set to <code>RECORD_EDITOR_MENU</code>. The <strong>Workflow visibility</strong> options also apply to this section.</p>
+<p>By default, the editor toolbar uses the following menu order:</p>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">[</span><span class="s2">"gn-editor-categories-menu"</span><span class="p">,</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w"> </span><span class="s2">"gn-editor-group-menu"</span><span class="p">,</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w"> </span><span class="s2">"gn-editor-tools-menu"</span><span class="p">,</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w"> </span><span class="s2">"gn-editor-validate-menu"</span><span class="p">,</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w"> </span><span class="s2">"gn-editor-cancel-menu"</span><span class="p">,</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w"> </span><span class="s2">"gn-editor-close-menu"</span><span class="p">,</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w"> </span><span class="s2">"gn-editor-save-menu"</span><span class="p">,</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w"> </span><span class="s2">"gn-editor-view-menu"</span><span class="p">]</span>
+</span></code></pre></div>
+<p>If the <strong>Record Editor custom menu items</strong> list is empty, only this default menu order is used and static pages are not automatically added. Built-in entries can be reordered, or removed by omitting them from the list.</p>
+<p>Use the static page identifier directly (for example <code>validator</code>) when inserting custom pages, or a submenu object as for the record view. For example, to add an external validator link before the cancel button, create a <strong>Web link</strong> page <code>validator</code> in the <code>RECORD_EDITOR_MENU</code> section with the link <code>https://validator.example.org/?uuid={uuid}</code> and use:</p>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p">[</span><span class="s2">"gn-editor-categories-menu"</span><span class="p">,</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w"> </span><span class="s2">"gn-editor-group-menu"</span><span class="p">,</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w"> </span><span class="s2">"gn-editor-tools-menu"</span><span class="p">,</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w"> </span><span class="s2">"gn-editor-validate-menu"</span><span class="p">,</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w"> </span><span class="s2">"validator"</span><span class="p">,</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w"> </span><span class="s2">"gn-editor-cancel-menu"</span><span class="p">,</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w"> </span><span class="s2">"gn-editor-close-menu"</span><span class="p">,</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w"> </span><span class="s2">"gn-editor-save-menu"</span><span class="p">,</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w"> </span><span class="s2">"gn-editor-view-menu"</span><span class="p">]</span>
+</span></code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>External applications only have access to the saved version of the record. Save the record before opening a link if it has unsaved changes.</p>
+</div>
 <h2 id="change-the-static-pages-order-in-the-footer">Change the static pages order in the footer</h2>
 <p>The order of the footer pages can be configured in <strong>Admin Console</strong> &rarr;  <strong>Settings</strong> &rarr;  <strong>User interface</strong>, in the <strong>Footer custom menu items</strong> section.</p>
 

@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../../../assets/images/geonetwork-logo.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -3329,6 +3329,21 @@
 <li><strong>Editor page indent type</strong>: Choose from the options for the indent style when editing a record. The default is for minimal indents, select <code>Colored indents</code> to use the style shown below:</li>
 <li><strong>Workflow search record types</strong>: Define which record types to include in the workflow search (e.g., 'n' for metadata, 'e' for entries).</li>
 <li><strong>Facets configuration</strong>: Define the configuration for facets in the editor board. See <a href="../../../customizing-application/configuring-faceted-search/">Configuring faceted search</a>. The configurations are defined using JSON following the <a href="https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-bucket.html">Elasticsearch Aggregations API</a>.</li>
+<li>
+<p><strong>Record Editor custom menu items</strong>: Use this setting to control the order of the default metadata editor toolbar actions and any static pages configured for the editor toolbar. It works the same way as the <strong>Record View custom menu items</strong> setting. By default, the editor toolbar uses the following menu keys:</p>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="p">[</span><span class="s2">"gn-editor-categories-menu"</span><span class="p">,</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w"> </span><span class="s2">"gn-editor-group-menu"</span><span class="p">,</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w"> </span><span class="s2">"gn-editor-tools-menu"</span><span class="p">,</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w"> </span><span class="s2">"gn-editor-validate-menu"</span><span class="p">,</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w"> </span><span class="s2">"gn-editor-cancel-menu"</span><span class="p">,</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w"> </span><span class="s2">"gn-editor-close-menu"</span><span class="p">,</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w"> </span><span class="s2">"gn-editor-save-menu"</span><span class="p">,</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w"> </span><span class="s2">"gn-editor-view-menu"</span><span class="p">]</span>
+</span></code></pre></div>
+<p>If this list is empty, only those default entries are shown and static pages are not added automatically. Removing a key from the list hides the corresponding action.</p>
+<p>Custom static pages can be inserted between these default entries. Static pages used there must be created for the <code>RECORD_EDITOR_MENU</code> section and referenced by page identifier (for example <code>documentation</code>), or grouped in a submenu using an object (eg. <code>{"externalTools": {"icon": "fa-wrench", "items": ["validator", "portal"]}}</code>). Links can use <code>{uuid}</code> and <code>{id}</code> to refer to the record being edited. The <code>gn-</code> prefix is reserved for built-in entries and should not be used for custom page identifiers. See <a href="../../../customizing-application/adding-static-pages/">Adding static pages</a>.</p>
+<p>The <code>gn-editor-tools-menu</code> entry is only shown when versioning is enabled. The <code>gn-editor-view-menu</code> entry contains the editor views of the current schema.</p>
+</li>
 </ul>
 <h2 id="workflow-assist">Workflow assist</h2>
 <ul>
