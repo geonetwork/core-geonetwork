@@ -27,6 +27,7 @@ jobs:
         distribution: 'temurin'
         java-version: ${{ matrix.jdk }}
         cache: 'maven'
+        cache-read-only: true
     - name: Setup Python
       uses: actions/setup-python@v6
       with:
@@ -56,6 +57,9 @@ jobs:
         distribution: 'temurin'
         java-version: 11
         cache: 'maven'
+        # Only this job saves the Maven cache, on pushes to main.
+        # The other jobs restore it but do not save it.
+        cache-read-only: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
     - name: Test with maven
       run: |
         mvn -B resources:resources@copy-index-schema-to-source -f web
