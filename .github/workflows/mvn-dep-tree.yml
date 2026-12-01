@@ -28,6 +28,7 @@ jobs:
           # The package type (jdk, jre, jdk+fx, jre+fx)
           java-package: jdk
           cache: maven
+          cache-read-only: true
 
       - name: Submit Dependency Snapshot
         uses: advanced-security/maven-dependency-submission-action@v5

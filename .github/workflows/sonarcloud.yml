@@ -24,6 +24,7 @@ jobs:
           distribution: 'temurin'
           java-version: '11'
           cache: 'maven'
+          cache-read-only: true
       - name: Cache SonarCloud packages
         uses: actions/cache@v6
         with:
@@ -39,6 +40,7 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
           cache: 'maven'
+          cache-read-only: true
       - name: Analyze with Sonar
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Needed to get PR information, if any
