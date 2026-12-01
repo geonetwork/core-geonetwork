@@ -43,6 +43,7 @@ jobs:
         show-progress: 'false'
 
     - name: Setup Java JDK
+      if: matrix.language == 'java'
       uses: actions/setup-java@v6.3.0
       with:
         java-version: 8
