@@ -724,8 +724,8 @@ public class ServiceManager {
                                 Calendar c = Calendar.getInstance();
 
                                 documentName = documentName.replace("{year}", c.get(Calendar.YEAR) + "");
-                                documentName = documentName.replace("{month}", c.get(Calendar.MONTH) + "");
-                                documentName = documentName.replace("{day}", c.get(Calendar.DAY_OF_MONTH) + "");
+                                documentName = documentName.replace("{month}", String.format("%02d", c.get(Calendar.MONTH) + 1));
+                                documentName = documentName.replace("{day}", String.format("%02d", c.get(Calendar.DAY_OF_MONTH)));
 
                                 SimpleDateFormat dateFormat = new SimpleDateFormat("yyyyMMdd");
                                 SimpleDateFormat datetimeFormat = new SimpleDateFormat("yyyyMMddHHmmss");
