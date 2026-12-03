@@ -59,6 +59,9 @@ public class FcatsRemoveProcessTest extends XslProcessTest {
         assertThat(result, hasXPath("count(//gmd:contentInfo)", equalTo("1")).withNamespaceContext(ns));
         assertThat(result, hasXPath("count(//gmd:featureCatalogueCitation[@uuidref = 'fcat-single'])", equalTo("0")).withNamespaceContext(ns));
         assertThat(result, hasXPath("count(//gmd:featureCatalogueCitation)", equalTo("2")).withNamespaceContext(ns));
+
+        // Elements describing the removed catalogue go with it.
+        assertThat(result, hasXPath("count(//gmd:complianceCode)", equalTo("0")).withNamespaceContext(ns));
     }
 
     @Test
@@ -69,6 +72,7 @@ public class FcatsRemoveProcessTest extends XslProcessTest {
         assertThat(result, hasXPath("count(//gmd:featureCatalogueCitation[@uuidref = 'fcat-first'])", equalTo("0")).withNamespaceContext(ns));
         assertThat(result, hasXPath("count(//gmd:featureCatalogueCitation[@uuidref = 'fcat-second'])", equalTo("1")).withNamespaceContext(ns));
         assertThat(result, hasXPath("count(//gmd:featureCatalogueCitation[@uuidref = 'fcat-single'])", equalTo("1")).withNamespaceContext(ns));
+        assertThat(result, hasXPath("count(//gmd:complianceCode)", equalTo("1")).withNamespaceContext(ns));
     }
 
     private String runProcess(String uuidref) throws Exception {
