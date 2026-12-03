@@ -1364,7 +1364,7 @@ public class BaseMetadataManager implements IMetadataManager {
     }
 
     private void indexMdsReferencingSubTemplate(ServiceContext context, AbstractMetadata subTemplate) throws Exception {
-        String query = String.format("xlink:*%s*", subTemplate.getUuid());
+        String query = String.format("xlink:*%s*", escapeQueryStringValue(subTemplate.getUuid()));
         SearchResponse response = this.searchManager.query(query, null, Set.of("id"),0, maxMdsReferencingSubTemplate);
         if (response.hits().total().value() > maxMdsReferencingSubTemplate) {
             LOGGER_DATA_MANAGER.warn("Too many mds referencing subtemplate {}. Max allowed is {}.", subTemplate.getUuid(), maxMdsReferencingSubTemplate);
@@ -1381,5 +1381,13 @@ public class BaseMetadataManager implements IMetadataManager {
             .collect(Collectors.toList());
 
         metadataIndexer.batchIndexInThreadPool(context, toIndex, TransactionManager.transactionInitiatedByJeeves.get());
+    }
+
+    /**
+     * Escape the query string syntax characters of a value, e.g. the colons of a
+     * <code>urn:</code> UUID, so it can be used as a term in a query string query.
+     */
+    static String escapeQueryStringValue(String value) {
+        return value.replaceAll("([+\\-=&|><!(){}\\[\\]^\"~*?:\\\\/\\s])", "\\\\$1");
     }
 }
