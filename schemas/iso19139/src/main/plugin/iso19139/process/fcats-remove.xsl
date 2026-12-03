@@ -32,7 +32,17 @@ Stylesheet used to detach a feature catalogue
 
   <xsl:param name="uuidref"/>
 
-  <!-- Remove attributes uuidref and xlink:href -->
+  <!-- Remove the whole gmd:contentInfo when the feature catalogue to detach is
+       its only citation. gmd:featureCatalogueCitation is mandatory in
+       gmd:MD_FeatureCatalogueDescription, so keeping the element without it
+       makes the record invalid. -->
+  <xsl:template
+    match="gmd:contentInfo[gmd:MD_FeatureCatalogueDescription
+                            [gmd:featureCatalogueCitation[@uuidref = $uuidref]]
+                            [not(gmd:featureCatalogueCitation[not(@uuidref = $uuidref)])]]"
+    priority="2"/>
+
+  <!-- Remove the citation when there are other feature catalogues linked. -->
   <xsl:template
     match="gmd:contentInfo/*/gmd:featureCatalogueCitation[@uuidref = $uuidref]"
     priority="2"/>
