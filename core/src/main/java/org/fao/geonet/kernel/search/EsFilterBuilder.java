@@ -61,7 +61,7 @@ public class EsFilterBuilder {
             } else {
                 filters.add(AccessManager.anonymousAccessLinkStreamFromSecurityContext()
                         .map(AnonymousAccessLink::getMetadataUuid)
-                        .map(uuid -> String.format("_id:%s", uuid))
+                        .map(uuid -> String.format("_id:%s", EsSearchManager.escapeQueryStringValue(uuid)))
                         .collect(Collectors.joining(" ")));
             }
             return String.format("(%s)", String.join(" ", filters).trim());

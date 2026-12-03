@@ -1121,4 +1121,15 @@ public class EsSearchManager implements ISearchManager {
                 "Failed to get total size of resources for uuids: " + String.join(", ", uuids), e);
         }
     }
+
+    /**
+     * Escape the query string syntax characters of a value, e.g. the colons of a
+     * <code>urn:</code> UUID, so it can be used as a term in a query string query.
+     * <p>
+     * Note that <code>&lt;</code> and <code>&gt;</code> can't be escaped in a query string query
+     * (Elasticsearch drops them), so values containing them are not fully covered.
+     */
+    public static String escapeQueryStringValue(String value) {
+        return value.replaceAll("([+\\-=&|><!(){}\\[\\]^\"~*?:\\\\/\\s])", "\\\\$1");
+    }
 }

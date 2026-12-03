@@ -1364,7 +1364,7 @@ public class BaseMetadataManager implements IMetadataManager {
     }
 
     private void indexMdsReferencingSubTemplate(ServiceContext context, AbstractMetadata subTemplate) throws Exception {
-        String query = String.format("xlink:*%s*", subTemplate.getUuid());
+        String query = String.format("xlink:*%s*", EsSearchManager.escapeQueryStringValue(subTemplate.getUuid()));
         SearchResponse response = this.searchManager.query(query, null, Set.of("id"),0, maxMdsReferencingSubTemplate);
         if (response.hits().total().value() > maxMdsReferencingSubTemplate) {
             LOGGER_DATA_MANAGER.warn("Too many mds referencing subtemplate {}. Max allowed is {}.", subTemplate.getUuid(), maxMdsReferencingSubTemplate);
