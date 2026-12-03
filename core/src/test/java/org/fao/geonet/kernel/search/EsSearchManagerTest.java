@@ -251,6 +251,9 @@ public class EsSearchManagerTest {
         // Single value of a scalar field stays a scalar.
         fields.put("isPublishedToAll", true);
         fields.put("groupPublishedId", 2);
+        // Boolean fields are normalized like when indexing a document.
+        fields.put("isHarvested", "y");
+        fields.put("isOpenData", "0");
         // "op*" fields are always arrays, even with a single value.
         fields.put("op0", 1);
         fields.put("op1", 1);
@@ -263,7 +266,9 @@ public class EsSearchManagerTest {
 
         Map<String, Object> fieldMap = instance.toFieldMap(fields);
 
-        assertEquals(Boolean.TRUE, fieldMap.get("isPublishedToAll"));
+        assertEquals("true", fieldMap.get("isPublishedToAll"));
+        assertEquals("true", fieldMap.get("isHarvested"));
+        assertEquals("false", fieldMap.get("isOpenData"));
         assertEquals(2, fieldMap.get("groupPublishedId"));
         assertArrayEquals(new Object[]{1}, (Object[]) fieldMap.get("op0"));
         assertArrayEquals(new Object[]{1, 2}, (Object[]) fieldMap.get("op1"));
