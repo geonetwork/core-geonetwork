@@ -752,7 +752,7 @@ public class MetadataUtils {
 
         String excludeQuery = "";
         if (exclude != null) {
-            excludeQuery = String.format(" -uuid:%s", exclude);
+            excludeQuery = String.format(" -uuid:%s", EsSearchManager.escapeQueryStringValue(exclude));
         }
 
         // Resolve the portal filter through EsFilterBuilder so quotes are escaped consistently

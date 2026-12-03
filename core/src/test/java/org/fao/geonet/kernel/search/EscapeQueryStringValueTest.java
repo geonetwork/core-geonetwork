@@ -21,7 +21,7 @@
  * Rome - Italy. email: geonetwork@osgeo.org
  */
 
-package org.fao.geonet.kernel.datamanager.base;
+package org.fao.geonet.kernel.search;
 
 import org.junit.Test;
 
@@ -31,20 +31,20 @@ public class EscapeQueryStringValueTest {
 
     @Test
     public void valueWithoutReservedCharactersIsUnchanged() {
-        assertEquals("a1b2c3d4", BaseMetadataManager.escapeQueryStringValue("a1b2c3d4"));
+        assertEquals("a1b2c3d4", EsSearchManager.escapeQueryStringValue("a1b2c3d4"));
     }
 
     @Test
     public void standardUuidHasOnlyItsHyphensEscaped() {
         assertEquals("71292e05\\-0946\\-4b26\\-aeba\\-dde2fda6fde6",
-            BaseMetadataManager.escapeQueryStringValue("71292e05-0946-4b26-aeba-dde2fda6fde6"));
+            EsSearchManager.escapeQueryStringValue("71292e05-0946-4b26-aeba-dde2fda6fde6"));
     }
 
     @Test
     public void reservedCharactersAreEscaped() {
         assertEquals("urn\\:example\\:license\\:cc\\-by\\-4",
-            BaseMetadataManager.escapeQueryStringValue("urn:example:license:cc-by-4"));
+            EsSearchManager.escapeQueryStringValue("urn:example:license:cc-by-4"));
         assertEquals("a\\/b\\ c\\*\\?\\\\",
-            BaseMetadataManager.escapeQueryStringValue("a/b c*?\\"));
+            EsSearchManager.escapeQueryStringValue("a/b c*?\\"));
     }
 }
