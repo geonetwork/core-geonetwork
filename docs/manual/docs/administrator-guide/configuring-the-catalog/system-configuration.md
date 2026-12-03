@@ -535,7 +535,7 @@ Allows to configure the PDF report generated from a selection of metadata record
 -   **Introduction pages pdf** URL of the pdf with the introduction pages for the PDF report. If not defined, no introduction pages are added.
 -   **Add table of contents (TOC) page** Adds a table of contents page to the report.
 -   **Header text (left)** / **Header text (right)** / **Footer text (left)** / **Footer text (right)** Text displayed in the header and footer of the pages. The template values `{date}` and `{siteInfo}` are allowed.
--   **Report file name** File name of the report. The template fields `{year}`, `{month}`, `{day}`, `{date}` (`yyyyMMdd` format) and `{datetime}` (`yyyyMMddHHmmss` format) are replaced with the related date values.
+-   **Report file name** File name of the report. The template fields `{year}`, `{month}` (two digits), `{day}` (two digits), `{date}` (`yyyyMMdd` format) and `{datetime}` (`yyyyMMddHHmmss` format) are replaced with the related date values.
 -   **Top banner file name** Image used as the top banner of the report instead of the default one. Add the image first using the `Logos` feature in the `Admin console`.
 
 ## Metadata selection - csv export

@@ -684,8 +684,8 @@ public class CatalogApi {
 
             Calendar c = Calendar.getInstance();
             values.put("year", String.valueOf(c.get(Calendar.YEAR)));
-            values.put("month", String.format("%02d", c.get(Calendar.MONTH) + 1));
-            values.put("day", String.format("%02d", c.get(Calendar.DAY_OF_MONTH)));
+            values.put("month", StringUtils.leftPad(String.valueOf(c.get(Calendar.MONTH) + 1), 2, '0'));
+            values.put("day", StringUtils.leftPad(String.valueOf(c.get(Calendar.DAY_OF_MONTH)), 2, '0'));
 
             SimpleDateFormat dateFormat = new SimpleDateFormat("yyyyMMdd");
             SimpleDateFormat datetimeFormat = new SimpleDateFormat("yyyyMMddHHmmss");
