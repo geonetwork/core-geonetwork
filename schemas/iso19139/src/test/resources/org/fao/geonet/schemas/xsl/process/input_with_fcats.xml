@@ -8,6 +8,9 @@
   <!-- Content info with a single feature catalogue -->
   <gmd:contentInfo>
     <gmd:MD_FeatureCatalogueDescription>
+      <gmd:complianceCode>
+        <gco:Boolean>true</gco:Boolean>
+      </gmd:complianceCode>
       <gmd:includedWithDataset/>
       <gmd:featureCatalogueCitation uuidref="fcat-single"
                                     xlink:href="http://localhost/geonetwork/srv/csw?service=CSW&amp;request=GetRecordById&amp;id=fcat-single"/>
