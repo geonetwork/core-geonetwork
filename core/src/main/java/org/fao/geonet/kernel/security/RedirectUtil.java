@@ -33,6 +33,7 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -45,7 +46,7 @@ import java.util.regex.Pattern;
  */
 public final class RedirectUtil {
 
-    private static final Pattern ENCODED_PATH_STRUCTURE = Pattern.compile("%(?:25|2e|2f|5c|3b)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern AMBIGUOUS_PATH_CHARACTERS = Pattern.compile(";|%(?:25|2e|2f|3b|5c)", Pattern.CASE_INSENSITIVE);
 
     private RedirectUtil() {
     }
@@ -116,91 +117,53 @@ public final class RedirectUtil {
     }
 
     /**
-     * Extract a server-local raw path and query, without decoding or re-encoding
-     * the destination. Absolute URLs must use HTTP(S) and have no user information.
-     * The caller must validate their origin before discarding it.
+     * Convert an absolute URL pointing back to this site into a server-local path
+     * and query, e.g. to restore a {@code SavedRequest} after login. The raw path
+     * and query are returned unchanged, so URL encoding is preserved.
      *
-     * @return the relative destination, or {@code null} for an invalid URL.
+     * <p>The URL must use the configured protocol, host and port, carry no user
+     * information and stay within {@code contextPath}. Paths that are not
+     * normalized (dot segments or {@code //}), or that contain {@code ;} or an encoded
+     * {@code %}, {@code .}, {@code /}, {@code ;} or {@code \}, are rejected rather than
+     * interpreted. Spring Security's {@code StrictHttpFirewall} already rejects such
+     * request paths, so this does not affect legitimate requests.</p>
+     *
+     * @param redirectUrl  the absolute URL (may be {@code null}).
+     * @param siteHost     the configured site host, e.g. {@code www.example.org}.
+     * @param siteProtocol the configured site protocol, e.g. {@code https}.
+     * @param sitePort     the configured site port.
+     * @param contextPath  the servlet context path, or an empty string for the root context.
+     * @return the server-local path and query, or {@code null} if the URL is not acceptable.
      */
-    public static String toRelativeRedirect(String redirectUrl) {
-        if (StringUtils.isEmpty(redirectUrl)) {
+    public static String toRelativeRedirect(String redirectUrl, String siteHost, String siteProtocol,
+                                            Integer sitePort, String contextPath) {
+        if (StringUtils.isEmpty(redirectUrl) || StringUtils.isEmpty(siteHost)
+            || sitePort == null || contextPath == null) {
             return null;
         }
 
         try {
             URI uri = new URI(redirectUrl);
-            if (uri.isAbsolute()) {
-                if (!("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
-                    || uri.getHost() == null || uri.getRawUserInfo() != null) {
-                    return null;
-                }
-            } else if (uri.getRawAuthority() != null) {
+            String scheme = uri.getScheme();
+            // An exact host comparison: browsers send lower-case host names. This check is
+            // what makes the remaining path and query safe to use (as modelled by CodeQL).
+            if (uri.getHost() == null || !uri.getHost().equals(siteHost.toLowerCase(Locale.ROOT))
+                || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                || !scheme.equalsIgnoreCase(siteProtocol) || uri.getRawUserInfo() != null) {
                 return null;
             }
+            int port = uri.getPort() != -1 ? uri.getPort() : ("https".equalsIgnoreCase(scheme) ? 443 : 80);
 
             String path = uri.getRawPath();
-            String decodedPath = uri.getPath();
-            if (StringUtils.isEmpty(path) || !path.startsWith("/")
-                || decodedPath.startsWith("//") || decodedPath.contains("\\")) {
+            if (port != sitePort || StringUtils.isEmpty(path)
+                || !path.equals(uri.normalize().getRawPath())
+                || AMBIGUOUS_PATH_CHARACTERS.matcher(path).find()
+                || !(contextPath.isEmpty() || path.equals(contextPath) || path.startsWith(contextPath + "/"))) {
                 return null;
             }
-            for (int i = 0; i < decodedPath.length(); i++) {
-                if (Character.isISOControl(decodedPath.charAt(i))) {
-                    return null;
-                }
-            }
 
-            // Rebuild the target from a constant "/" anchor so that no part of the input
-            // (scheme, host or port) can control the destination host.
             String query = uri.getRawQuery();
-            String target = "/" + path.substring(1) + (query == null ? "" : "?" + query);
-            return isRelativeRedirect(target) ? target : null;
-        } catch (URISyntaxException e) {
-            return null;
-        }
-    }
-
-    /**
-     * Like {@link #toRelativeRedirect(String)}, restricted to the servlet context.
-     * Decoding is only used for containment checks; the returned target stays raw.
-     * Dot segments and nested encodings of path structure are rejected rather than
-     * relying on differences in browser, proxy and servlet normalization.
-     *
-     * @param contextPath the servlet context path, or an empty string for root.
-     * @return the relative destination, or {@code null} if it can escape the context.
-     */
-    public static String toRelativeRedirect(String redirectUrl, String contextPath) {
-        String target = toRelativeRedirect(redirectUrl);
-        if (target == null || contextPath == null) {
-            return null;
-        }
-
-        try {
-            String path = new URI(target).getPath();
-            // A second decoding pass must not reveal separators, dot segments or parameters.
-            if (ENCODED_PATH_STRUCTURE.matcher(path).find()) {
-                return null;
-            }
-
-            StringBuilder servletPath = new StringBuilder();
-            for (String segment : path.split("/")) {
-                int parameterStart = segment.indexOf(';');
-                if (parameterStart != -1) {
-                    segment = segment.substring(0, parameterStart);
-                }
-                if (".".equals(segment) || "..".equals(segment)) {
-                    return null;
-                }
-                if (!segment.isEmpty()) {
-                    servletPath.append('/').append(segment);
-                }
-            }
-            String normalizedPath = servletPath.length() == 0 ? "/" : servletPath.toString();
-            if (contextPath.isEmpty() || normalizedPath.equals(contextPath)
-                || normalizedPath.startsWith(contextPath + "/")) {
-                return target;
-            }
-            return null;
+            return query == null ? path : path + "?" + query;
         } catch (URISyntaxException e) {
             return null;
         }

@@ -124,40 +124,21 @@ public class GeonetworkOAuth2LoginAuthenticationFilter extends OAuth2LoginAuthen
         try{
             SecurityContextHolder.getContext().setAuthentication(authResult);
 
-            // Use Spring Security's SavedRequest mechanism to get the original request URL
-            // The request should have been saved by GeonetworkOidcPreAuthActionsLoginFilter before
-            // redirecting the user to the OIDC provider login
-            String savedRequestUrl = null;
-            if (requestCache != null) {
-                SavedRequest savedRequest = requestCache.getRequest(request, response);
-                if (savedRequest != null) {
-                    savedRequestUrl = savedRequest.getRedirectUrl();
-                    Log.debug(Geonet.SECURITY, "Retrieved original request from SavedRequest: " + savedRequestUrl);
-                    // Removing original request retains current headers (same behavior as before).
-                    requestCache.removeRequest(request, response);
-                } else {
-                    Log.debug(Geonet.SECURITY, "No SavedRequest found in RequestCache");
-                }
-            } else {
-                Log.debug(Geonet.SECURITY, "RequestCache is not available");
-            }
-
-            String redirectURL = null;
-            if (savedRequestUrl != null) {
-                // SavedRequest reconstructs an absolute URL from request data. Validate its
-                // public origin before extracting a raw, context-local path and query.
-                String siteHost = settingManager.getValue(Settings.SYSTEM_SERVER_HOST);
-                String siteProtocol = settingManager.getValue(Settings.SYSTEM_SERVER_PROTOCOL);
-                Integer sitePort = settingManager.getServerPort();
-                if (RedirectUtil.isSafeRedirect(savedRequestUrl, siteHost, siteProtocol, sitePort)) {
-                    redirectURL = RedirectUtil.toRelativeRedirect(savedRequestUrl, request.getContextPath());
-                }
-                if (redirectURL == null) {
-                    Log.warning(Geonet.SECURITY,
-                        "Refused unsafe or out-of-context saved request after OIDC login. Redirected to context home instead.");
+            // The request was saved by GeonetworkOidcPreAuthActionsLoginFilter before the OIDC login.
+            String redirectUrl = null;
+            SavedRequest savedRequest = requestCache.getRequest(request, response);
+            if (savedRequest != null) {
+                // Removing the saved request keeps the current request headers.
+                requestCache.removeRequest(request, response);
+                redirectUrl = RedirectUtil.toRelativeRedirect(savedRequest.getRedirectUrl(),
+                    settingManager.getValue(Settings.SYSTEM_SERVER_HOST),
+                    settingManager.getValue(Settings.SYSTEM_SERVER_PROTOCOL),
+                    settingManager.getServerPort(), request.getContextPath());
+                if (redirectUrl == null) {
+                    Log.warning(Geonet.SECURITY, "Refused saved request redirect after OIDC login. Redirected to context home instead.");
                 }
             }
-            RedirectUtil.sendSafeRedirect(request, response, redirectURL);
+            RedirectUtil.sendSafeRedirect(request, response, redirectUrl);
 
             // Set users preferred locale if it exists. - cf. keycloak
             String localeString = oidcUser.getLocale();
