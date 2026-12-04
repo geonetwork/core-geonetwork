@@ -31,6 +31,8 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -118,6 +120,78 @@ public class RedirectUtilTest {
     }
 
     @Test
+    public void absoluteUrlsAreConvertedWithoutChangingEncoding() {
+        String path = "/geonetwork/srv/api/records/uuid/attachments/r%C3%A9sum%C3%A9%20%2B%25.pdf"
+            + "?download=true&name=a%2Fb%2520&empty=";
+        assertEquals(path, RedirectUtil.toRelativeRedirect("https://catalog.example.org:8443" + path));
+        assertEquals(path, RedirectUtil.toRelativeRedirect("http://catalog.example.org" + path));
+        assertEquals(path, RedirectUtil.toRelativeRedirect(path));
+        assertEquals("/geonetwork/srv/eng/admin.console?tab=settings",
+            RedirectUtil.toRelativeRedirect("https://catalog.example.org/geonetwork/srv/eng/admin.console?tab=settings"));
+    }
+
+    @Test
+    public void invalidUrlsCannotBeConverted() {
+        String[] invalidUrls = {
+            null, "", "https://catalog.example.org", "https://catalog.example.org?tab=settings",
+            "//catalog.example.org/geonetwork", "https://catalog.example.org//evil.example.org",
+            "https://user@catalog.example.org/geonetwork", "https://user:password@catalog.example.org/geonetwork",
+            "https://catalog.example.org/geonetwork\\other", "/\\evil.example.org",
+            "https://catalog.example.org/%2fevil.example.org", "/geonetwork/%5cother",
+            "/geonetwork/%00", "/geonetwork/%0d%0aLocation",
+            "https://catalog.example.org/geonetwork bad", "/geonetwork/%zz",
+            "https://[invalid/geonetwork", "https:/geonetwork",
+            "ftp://catalog.example.org/geonetwork", "javascript:alert(1)", "catalog.search"
+        };
+        for (String url : invalidUrls) {
+            assertNull(url, RedirectUtil.toRelativeRedirect(url));
+        }
+    }
+
+    @Test
+    public void convertedUrlsStayWithinServletContext() {
+        String[] paths = {
+            "/geonetwork", "/geonetwork/", "/geonetwork/srv/eng/admin.console",
+            "/geonetwork;jsessionid=abc/srv/eng/admin.console",
+            "/geonetwork/srv/api/records/uuid/attachments/a%2Fb%20%2B%25.pdf",
+            "/geonetwork/srv/api/records/uuid/attachments/a%2520.pdf",
+            "/geonetwork//srv/eng/admin.console?tab=settings"
+        };
+        for (String path : paths) {
+            assertEquals(path, RedirectUtil.toRelativeRedirect("https://catalog.example.org" + path, "/geonetwork"));
+        }
+    }
+
+    @Test
+    public void contextEscapesAndAmbiguousPathsAreRejected() {
+        String[] paths = {
+            "/another-application", "/geonetwork-other", "/geonetwork-other/srv/eng/admin.console",
+            "/geonetwork/../another-application", "/geonetwork/srv/../../another-application",
+            "/geonetwork/%2e%2e/another-application", "/geonetwork/%2E./another-application",
+            "/geonetwork/%2e%2e%2fanother-application", "/geonetwork/%5c..%5canother-application",
+            "/geonetwork/..;jsessionid=abc/another-application",
+            "/geonetwork/%2e%2e%3bjsessionid=abc/another-application",
+            "/geonetwork%3bignored/../another-application",
+            "/geonetwork/%252e%252e/another-application",
+            "/geonetwork/%25252e%25252e/another-application",
+            "/geonetwork/%252f../another-application", "/geonetwork/%255c../another-application",
+            "/geonetwork/./srv/eng/admin.console"
+        };
+        for (String path : paths) {
+            assertNull(path, RedirectUtil.toRelativeRedirect("https://catalog.example.org" + path, "/geonetwork"));
+        }
+    }
+
+    @Test
+    public void convertedUrlsSupportRootContext() {
+        assertEquals("/srv/eng/admin.console?tab=settings",
+            RedirectUtil.toRelativeRedirect("https://catalog.example.org/srv/eng/admin.console?tab=settings", ""));
+        assertEquals("/", RedirectUtil.toRelativeRedirect("https://catalog.example.org/", ""));
+        assertNull(RedirectUtil.toRelativeRedirect("https://catalog.example.org/srv/../admin.console", ""));
+        assertNull(RedirectUtil.toRelativeRedirect("https://catalog.example.org/geonetwork", null));
+    }
+
+    @Test
     public void sendSafeRedirectFollowsSafeTarget() throws IOException {
         HttpServletRequest request = mock(HttpServletRequest.class);
         HttpServletResponse response = mock(HttpServletResponse.class);
@@ -148,5 +222,16 @@ public class RedirectUtilTest {
         RedirectUtil.sendSafeRedirect(request, response, null);
 
         verify(response).sendRedirect("/geonetwork");
+    }
+
+    @Test
+    public void sendSafeRedirectFallsBackToRootContextHome() throws IOException {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        when(request.getContextPath()).thenReturn("");
+
+        RedirectUtil.sendSafeRedirect(request, response, null);
+
+        verify(response).sendRedirect("/");
     }
 }

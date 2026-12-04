@@ -33,6 +33,7 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.util.regex.Pattern;
 
 /**
  * Helper to safely redirect users to a location provided as a request parameter
@@ -43,6 +44,8 @@ import java.net.URL;
  * application context home.</p>
  */
 public final class RedirectUtil {
+
+    private static final Pattern ENCODED_PATH_STRUCTURE = Pattern.compile("%(?:25|2e|2f|5c|3b)", Pattern.CASE_INSENSITIVE);
 
     private RedirectUtil() {
     }
@@ -64,7 +67,7 @@ public final class RedirectUtil {
                 Log.warning(Geonet.SECURITY,
                     "Refused unsafe login redirect to '" + redirectUrl + "'. Redirected to context home instead.");
             }
-            response.sendRedirect(request.getContextPath());
+            response.sendRedirect(StringUtils.defaultIfEmpty(request.getContextPath(), "/"));
         }
     }
 
@@ -110,6 +113,93 @@ public final class RedirectUtil {
         }
 
         return true;
+    }
+
+    /**
+     * Extract a server-local raw path and query, without decoding or re-encoding
+     * the destination. Absolute URLs must use HTTP(S) and have no user information.
+     * The caller must validate their origin before discarding it.
+     *
+     * @return the relative destination, or {@code null} for an invalid URL.
+     */
+    public static String toRelativeRedirect(String redirectUrl) {
+        if (StringUtils.isEmpty(redirectUrl)) {
+            return null;
+        }
+
+        try {
+            URI uri = new URI(redirectUrl);
+            if (uri.isAbsolute()) {
+                if (!("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+                    || uri.getHost() == null || uri.getRawUserInfo() != null) {
+                    return null;
+                }
+            } else if (uri.getRawAuthority() != null) {
+                return null;
+            }
+
+            String path = uri.getRawPath();
+            String decodedPath = uri.getPath();
+            if (StringUtils.isEmpty(path) || decodedPath.startsWith("//") || decodedPath.contains("\\")) {
+                return null;
+            }
+            for (int i = 0; i < decodedPath.length(); i++) {
+                if (Character.isISOControl(decodedPath.charAt(i))) {
+                    return null;
+                }
+            }
+
+            String target = path + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery());
+            return isRelativeRedirect(target) ? target : null;
+        } catch (URISyntaxException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Like {@link #toRelativeRedirect(String)}, restricted to the servlet context.
+     * Decoding is only used for containment checks; the returned target stays raw.
+     * Dot segments and nested encodings of path structure are rejected rather than
+     * relying on differences in browser, proxy and servlet normalization.
+     *
+     * @param contextPath the servlet context path, or an empty string for root.
+     * @return the relative destination, or {@code null} if it can escape the context.
+     */
+    public static String toRelativeRedirect(String redirectUrl, String contextPath) {
+        String target = toRelativeRedirect(redirectUrl);
+        if (target == null || contextPath == null) {
+            return null;
+        }
+
+        try {
+            String path = new URI(target).getPath();
+            // A second decoding pass must not reveal separators, dot segments or parameters.
+            if (ENCODED_PATH_STRUCTURE.matcher(path).find()) {
+                return null;
+            }
+
+            StringBuilder servletPath = new StringBuilder();
+            for (String segment : path.split("/")) {
+                int parameterStart = segment.indexOf(';');
+                if (parameterStart != -1) {
+                    segment = segment.substring(0, parameterStart);
+                }
+                if (".".equals(segment) || "..".equals(segment)) {
+                    return null;
+                }
+                if (!segment.isEmpty()) {
+                    servletPath.append('/').append(segment);
+                }
+            }
+            String normalizedPath = servletPath.length() == 0 ? "/" : servletPath.toString();
+            if (contextPath.isEmpty() || normalizedPath.equals(contextPath)
+                || normalizedPath.startsWith(contextPath + "/")) {
+                return target;
+            }
+            return null;
+        } catch (URISyntaxException e) {
+            return null;
+        }
     }
 
     /**
