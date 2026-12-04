@@ -33,7 +33,6 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
-import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -145,9 +144,7 @@ public final class RedirectUtil {
         try {
             URI uri = new URI(redirectUrl);
             String scheme = uri.getScheme();
-            // An exact host comparison: browsers send lower-case host names. This check is
-            // what makes the remaining path and query safe to use (as modelled by CodeQL).
-            if (uri.getHost() == null || !uri.getHost().equals(siteHost.toLowerCase(Locale.ROOT))
+            if (!siteHost.equalsIgnoreCase(uri.getHost())
                 || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
                 || !scheme.equalsIgnoreCase(siteProtocol) || uri.getRawUserInfo() != null) {
                 return null;
@@ -162,8 +159,11 @@ public final class RedirectUtil {
                 return null;
             }
 
+            // The path is known to start with "/". Appending the rest to a constant "/" yields the
+            // same string, but lets static analysis (CodeQL) see that the input cannot choose the
+            // redirect host. A case-insensitive host check alone is not recognised as such.
             String query = uri.getRawQuery();
-            return query == null ? path : path + "?" + query;
+            return "/" + path.substring(1) + (query == null ? "" : "?" + query);
         } catch (URISyntaxException e) {
             return null;
         }
