@@ -140,7 +140,8 @@ public final class RedirectUtil {
 
             String path = uri.getRawPath();
             String decodedPath = uri.getPath();
-            if (StringUtils.isEmpty(path) || decodedPath.startsWith("//") || decodedPath.contains("\\")) {
+            if (StringUtils.isEmpty(path) || !path.startsWith("/")
+                || decodedPath.startsWith("//") || decodedPath.contains("\\")) {
                 return null;
             }
             for (int i = 0; i < decodedPath.length(); i++) {
@@ -149,7 +150,10 @@ public final class RedirectUtil {
                 }
             }
 
-            String target = path + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery());
+            // Rebuild the target from a constant "/" anchor so that no part of the input
+            // (scheme, host or port) can control the destination host.
+            String query = uri.getRawQuery();
+            String target = "/" + path.substring(1) + (query == null ? "" : "?" + query);
             return isRelativeRedirect(target) ? target : null;
         } catch (URISyntaxException e) {
             return null;
