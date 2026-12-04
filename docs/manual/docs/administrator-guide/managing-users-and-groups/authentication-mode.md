@@ -506,6 +506,33 @@ Basic Setup Steps:
 
 GeoNetwork's Open ID Connect plugin has a lot of configuration options - please see the `WEB-INF/config-security/config-security-openidconnect.xml` and `WEB-INF/config-security/config-security-openidconnect-overrides.properties` files.
 
+### Returning to a protected page after login
+
+OIDC login restores the path and query of a saved protected request, including
+protected API attachment downloads. URL encoding is preserved. The saved request
+is removed after authentication so its original headers are not restored.
+If there is no valid saved request, the user returns to the application home.
+The OIDC callback does not use a `redirectUrl` query parameter as a fallback.
+
+The saved URL must match GeoNetwork's configured server hostname, protocol and
+port, and its path must stay within the servlet context (for example,
+`/geonetwork`, not `/geonetwork-other`). Root-context deployments are supported.
+Dot segments, backslashes and ambiguous nested encodings of path structure are
+rejected; ordinary encoded attachment filenames and queries remain unchanged.
+Servlet path parameters and encoded separators are considered during context
+validation.
+
+Behind a reverse proxy, configure the server settings for the public URL and
+ensure the servlet container sees that public hostname, protocol and port when
+saving requests. Configure forwarded-header handling only for trusted proxies
+that remove client-supplied forwarding headers. An internal saved URL that does
+not match the public settings falls back to home. The public and servlet context
+paths must also agree; rewriting the application to a different public prefix
+requires corresponding proxy/container configuration.
+
+URL fragments (such as `#settings`) are not preserved: browsers do not send them
+to the server, so they cannot be captured by the server-side request cache.
+
 ### Environment Variable and Meaning
 
 **GEONETWORK_SECURITY_TYPE**

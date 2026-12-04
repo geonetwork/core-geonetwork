@@ -42,8 +42,6 @@ import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationF
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.savedrequest.SavedRequest;
-import org.springframework.util.MultiValueMap;
-import org.springframework.web.util.UriComponentsBuilder;
 
 import javax.servlet.FilterChain;
 import javax.servlet.ServletException;
@@ -144,30 +142,22 @@ public class GeonetworkOAuth2LoginAuthenticationFilter extends OAuth2LoginAuthen
                 Log.debug(Geonet.SECURITY, "RequestCache is not available");
             }
 
+            String redirectURL = null;
             if (savedRequestUrl != null) {
-                // The SavedRequest URL is reconstructed by Spring from the original request and is
-                // therefore an absolute URL. Validate it as a same-site redirect (cf. #9307) rather
-                // than as a relative-only path, otherwise the user would never be returned to their
-                // original page. Anything not pointing back to this site falls back to context home.
+                // SavedRequest reconstructs an absolute URL from request data. Validate its
+                // public origin before extracting a raw, context-local path and query.
                 String siteHost = settingManager.getValue(Settings.SYSTEM_SERVER_HOST);
                 String siteProtocol = settingManager.getValue(Settings.SYSTEM_SERVER_PROTOCOL);
                 Integer sitePort = settingManager.getServerPort();
                 if (RedirectUtil.isSafeRedirect(savedRequestUrl, siteHost, siteProtocol, sitePort)) {
-                    response.sendRedirect(savedRequestUrl);
-                } else {
+                    redirectURL = RedirectUtil.toRelativeRedirect(savedRequestUrl, request.getContextPath());
+                }
+                if (redirectURL == null) {
                     Log.warning(Geonet.SECURITY,
-                        "Refused unsafe login redirect to '" + savedRequestUrl + "'. Redirected to context home instead.");
-                    response.sendRedirect(request.getContextPath());
+                        "Refused unsafe or out-of-context saved request after OIDC login. Redirected to context home instead.");
                 }
-            } else {
-                // No SavedRequest: fall back to the (untrusted) redirectUrl query parameter, which
-                // must be a server-local relative path.
-                String redirectURL = findQueryParameter(request, "redirectUrl");
-                if (redirectURL != null) {
-                    Log.debug(Geonet.SECURITY, "Retrieved redirect URL from query parameter: " + redirectURL);
-                }
-                RedirectUtil.sendSafeRedirect(request, response, redirectURL);
             }
+            RedirectUtil.sendSafeRedirect(request, response, redirectURL);
 
             // Set users preferred locale if it exists. - cf. keycloak
             String localeString = oidcUser.getLocale();
@@ -199,27 +189,6 @@ public class GeonetworkOAuth2LoginAuthenticationFilter extends OAuth2LoginAuthen
         }
 
 
-    }
-
-    // given a request and URL parameter name, find its value.
-    // returns null if not found.
-    String findQueryParameter(HttpServletRequest request, String parmName) {
-        if (request.getQueryString() == null) {
-            return null;
-        }
-        try {
-            String uri = request.getContextPath() + "?" + request.getQueryString();
-            MultiValueMap<String, String> parameters =
-                UriComponentsBuilder.fromUriString(uri).build().getQueryParams();
-
-            if (!parameters.containsKey(parmName)) {
-                return null;
-            }
-            String result = parameters.getFirst(parmName);
-            return result;
-        } catch (Exception e) {
-            return null;
-        }
     }
 
 }
