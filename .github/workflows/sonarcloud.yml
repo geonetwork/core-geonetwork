@@ -5,6 +5,9 @@ on:
       - 4.2.x
   pull_request:
     types: [opened, synchronize, reopened]
+env:
+  MAVEN_ARGS: -ntp -s ${{ github.workspace }}/.github/maven-settings.xml
+
 jobs:
   build:
     name: Build
