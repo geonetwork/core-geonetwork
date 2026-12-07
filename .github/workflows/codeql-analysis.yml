@@ -20,6 +20,9 @@ on:
   schedule:
     - cron: '44 20 * * 5'
 
+env:
+  MAVEN_ARGS: -ntp -s ${{ github.workspace }}/.github/maven-settings.xml
+
 jobs:
   analyze:
     name: Analyze
