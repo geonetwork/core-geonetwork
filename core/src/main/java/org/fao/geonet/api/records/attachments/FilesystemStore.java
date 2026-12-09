@@ -40,6 +40,7 @@ import org.fao.geonet.lib.Lib;
 import org.fao.geonet.utils.IO;
 import org.fao.geonet.utils.Log;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.AbstractResource;
 import org.springframework.core.io.PathResource;
 import org.springframework.core.io.Resource;
 
@@ -425,13 +426,12 @@ public class FilesystemStore extends AbstractStore {
     /**
      * The bytes from {@code start} to {@code end} (inclusive) of a file.
      */
-    static class PathRangeResource extends PathResource {
+    static class PathRangeResource extends AbstractResource {
         private final Path path;
         private final long start;
         private final long length;
 
         PathRangeResource(Path path, long start, long end) {
-            super(path);
             this.path = path;
             this.start = start;
             this.length = end - start + 1;
@@ -455,6 +455,11 @@ public class FilesystemStore extends AbstractStore {
         @Override
         public long contentLength() {
             return length;
+        }
+
+        @Override
+        public String getDescription() {
+            return "Range [" + start + "-" + (start + length - 1) + "] of " + path;
         }
     }
 }
