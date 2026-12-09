@@ -150,8 +150,9 @@ public class FilesystemStore extends AbstractStore {
     @Override
     public ResourceHolder getResourceWithRange(ServiceContext context, String metadataUuid, MetadataResourceVisibility visibility, String resourceId, Boolean approved, long start, long end) throws Exception {
         // The API streams the resource as it is: it must only contain the bytes of the range.
-        FilesystemResourceHolder holder = (FilesystemResourceHolder) getResource(context, metadataUuid, visibility, resourceId, approved);
-        return new FilesystemResourceHolder(new PathRangeResource(holder.path, start, end), holder.getMetadata());
+        ResourceHolder holder = getResource(context, metadataUuid, visibility, resourceId, approved);
+        Path path = getResourcePath(holder.getResource(), context);
+        return new FilesystemResourceHolder(new PathRangeResource(path, start, end), holder.getMetadata());
     }
 
 
@@ -393,18 +394,14 @@ public class FilesystemStore extends AbstractStore {
     }
 
     private static class FilesystemResourceHolder implements ResourceHolder {
-        private final Path path;
         private final Resource resource;
         private final MetadataResource metadata;
 
         private FilesystemResourceHolder(Path path, final MetadataResource metadata) {
-            this.path = path;
-            this.resource = new PathResource(path);
-            this.metadata = metadata;
+            this(new PathResource(path), metadata);
         }
 
-        private FilesystemResourceHolder(PathRangeResource resource, final MetadataResource metadata) {
-            this.path = resource.path;
+        private FilesystemResourceHolder(Resource resource, final MetadataResource metadata) {
             this.resource = resource;
             this.metadata = metadata;
         }
