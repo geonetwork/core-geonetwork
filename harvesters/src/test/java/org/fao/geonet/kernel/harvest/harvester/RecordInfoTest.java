@@ -27,6 +27,7 @@ import static org.junit.Assert.assertEquals;
 import org.fao.geonet.domain.ISODate;
 import org.fao.geonet.domain.Metadata;
 import org.fao.geonet.domain.MetadataType;
+import org.jdom.Element;
 import org.junit.Test;
 
 public class RecordInfoTest {
@@ -42,6 +43,22 @@ public class RecordInfoTest {
             .setChangeDate(new ISODate("2026-01-01T00:00:00"));
 
         RecordInfo recordInfo = new RecordInfo(metadata);
+
+        assertEquals("42", recordInfo.id);
+        assertEquals("test-uuid", recordInfo.uuid);
+        assertEquals("iso19139", recordInfo.schema);
+    }
+
+    @Test
+    public void constructorFromElementSetsSchema() {
+        Element element = new Element("record")
+            .addContent(new Element("id").setText("42"))
+            .addContent(new Element("uuid").setText("test-uuid"))
+            .addContent(new Element("istemplate").setText("n"))
+            .addContent(new Element("changedate").setText("2026-01-01T00:00:00"))
+            .addContent(new Element("schema").setText("iso19139"));
+
+        RecordInfo recordInfo = new RecordInfo(element);
 
         assertEquals("42", recordInfo.id);
         assertEquals("test-uuid", recordInfo.uuid);
