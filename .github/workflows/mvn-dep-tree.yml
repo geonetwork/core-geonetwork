@@ -9,6 +9,9 @@ on:
   schedule:
     - cron: '44 22 * * 5'
 
+env:
+  MAVEN_ARGS: -ntp -s ${{ github.workspace }}/.github/maven-settings.xml
+
 jobs:
   update-maven-dep-tree:
     runs-on: ubuntu-latest
