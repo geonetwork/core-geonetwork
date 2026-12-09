@@ -1,5 +1,5 @@
 //=============================================================================
-//===	Copyright (C) 2001-2025 Food and Agriculture Organization of the
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===	and United Nations Environment Programme (UNEP)
 //===
@@ -201,10 +201,12 @@ public class Aligner extends BaseAligner<CswParams> {
 
                     switch (params.getOverrideUuid()) {
                         case OVERRIDE:
-                            updateMetadata(ri, Integer.toString(metadataUtils.findOneByUuid(ri.uuid).getId()), true);
+                            boolean overridden = updateMetadata(ri, Integer.toString(metadataUtils.findOneByUuid(ri.uuid).getId()), true);
                             log.debug("Overriding record with uuid " + ri.uuid);
 
-                            if (params.isIfRecordExistAppendPrivileges()) {
+                            // Only touch privileges of a record from another source once it has actually been
+                            // overridden (not when it was rejected by validation, filtered out or not retrieved).
+                            if (overridden && params.isIfRecordExistAppendPrivileges()) {
                                 addPrivileges(id, params.getPrivileges(), localGroups, context);
                                 result.privilegesAppendedOnExistingRecord++;
                             }
@@ -423,7 +425,10 @@ public class Aligner extends BaseAligner<CswParams> {
             }
         }
     }
-    private void updateMetadata(RecordInfo ri, String id, boolean force) throws Exception {
+    /**
+     * @return true if the local metadata was actually updated.
+     */
+    private boolean updateMetadata(RecordInfo ri, String id, boolean force) throws Exception {
         String date = localUuids.getChangeDate(ri.uuid);
 
         if (date == null && !force) {
@@ -437,9 +442,11 @@ public class Aligner extends BaseAligner<CswParams> {
                 if (updatingLocalMetadata(ri, id, force)) {
                     metadataIndexer.indexMetadata(id, batchingIndexSubmitter, IndexingMode.full);
                     result.updatedMetadata++;
+                    return true;
                 }
             }
         }
+        return false;
     }
     @Transactional(value = TxType.REQUIRES_NEW)
     boolean updatingLocalMetadata(RecordInfo ri, String id, boolean force) throws Exception {
