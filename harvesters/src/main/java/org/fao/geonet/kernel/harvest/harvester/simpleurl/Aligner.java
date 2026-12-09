@@ -133,7 +133,6 @@ public class Aligner extends BaseAligner<SimpleUrlParams> {
                         case OVERRIDE:
                             updateMetadata(e, Integer.toString(metadataUtils.findOneByUuid(e.getKey()).getId()), true);
                             log.debug("Overriding record with uuid " + e.getKey());
-                            result.updatedMetadata++;
                             break;
                         case RANDOM:
                             log.debug("Generating random uuid for remote record with uuid " + e.getKey());
