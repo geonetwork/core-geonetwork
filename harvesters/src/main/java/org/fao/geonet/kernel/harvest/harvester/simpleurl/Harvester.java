@@ -1,5 +1,5 @@
 //=============================================================================
-//===	Copyright (C) 2001-2025 Food and Agriculture Organization of the
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===	and United Nations Environment Programme (UNEP)
 //===
@@ -175,14 +175,14 @@ class Harvester implements IHarvester<HarvestResult> {
                         } else {
                             listOfUrlForPages = findAllUrlsInJson(params.urlCrawlerPath, jsonObj);
                         }
-                        // Crawled URLs come from the remote document. Only follow the ones
-                        // on the same origin as the configured URL to avoid requests
-                        // to other hosts (eg. internal addresses or API key leak).
-                        List<String> sameOriginUrls = new ArrayList<>();
+                        // Resolve relative links and only follow URLs on the harvester's host.
+                        Set<String> sameOriginUrls = new LinkedHashSet<>();
                         for (String crawledUrl : listOfUrlForPages) {
-                            if (isSameOrigin(url, crawledUrl)) {
-                                sameOriginUrls.add(crawledUrl);
+                            String resolvedUrl = resolveCrawledUrl(url, crawledUrl);
+                            if (resolvedUrl != null && isSameOrigin(url, resolvedUrl)) {
+                                sameOriginUrls.add(resolvedUrl);
                             } else {
+                                error = true;
                                 log.warning(String.format(
                                     "Crawled URL %s skipped. Only URLs on the same host as %s are harvested.",
                                     crawledUrl, url));
@@ -190,7 +190,7 @@ class Harvester implements IHarvester<HarvestResult> {
                                     "Crawled URL is not on the same host as the harvester URL", crawledUrl)));
                             }
                         }
-                        listOfUrlForPages = sameOriginUrls;
+                        listOfUrlForPages = new ArrayList<>(sameOriginUrls);
                         if (listOfUrlForPages.isEmpty()) {
                             throw new IllegalStateException(String.format(
                                 "No URL found in %s using crawler path %s.", url, params.urlCrawlerPath));
@@ -205,7 +205,7 @@ class Harvester implements IHarvester<HarvestResult> {
                         if (cancelMonitor.get()) {
                             return new HarvestResult();
                         }
-                        
+
                         Map<String, Element> uuids = new HashMap<>();
                         try {
                             if (i != 0 || isCrawlerMode) {
@@ -287,6 +287,12 @@ class Harvester implements IHarvester<HarvestResult> {
                         params.recordIdPath, e.getMessage()));
             }
             String apiUrlPath = sourceUrl.split("\\?")[0];
+            // In crawler mode, ids (eg. OGC API process ids like 'hello-world') are only
+            // unique within one server. Combine with the document URL to get a stable
+            // UUID that does not collide with records from other harvesters.
+            if (uuid != null && StringUtils.isNotEmpty(params.urlCrawlerPath)) {
+                uuid = buildCrawledRecordUuid(apiUrlPath, uuid);
+            }
             try {
                 URL apiUrl = new URL(apiUrlPath);
                 String nodeUrl = apiUrl.getProtocol() + "://" + apiUrl.getAuthority();
@@ -625,6 +631,24 @@ class Harvester implements IHarvester<HarvestResult> {
     private boolean isConfiguredOrigin(String url) {
         return Arrays.stream(params.url.split("\n"))
             .anyMatch(configuredUrl -> isSameOrigin(configuredUrl.trim(), url));
+    }
+
+    @VisibleForTesting
+    static String buildCrawledRecordUuid(String apiUrlPath, String id) {
+        return Sha1Encoder.encodeString(apiUrlPath + "#" + id);
+    }
+
+    /**
+     * Resolve a crawled link against the URL of the document it was found in.
+     * Absolute links are returned unchanged. Returns null for an invalid link.
+     */
+    @VisibleForTesting
+    static String resolveCrawledUrl(String documentUrl, String href) {
+        try {
+            return URI.create(documentUrl.trim()).resolve(href.trim()).toString();
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     /**

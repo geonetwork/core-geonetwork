@@ -79,6 +79,8 @@
       <mri:abstract>
         <gco:CharacterString>This process visualizes statistical analysis results, where the test value (stat.value) is plotted on the Y-axis and id are plotted on the X-axis. Bar color is determined by groups and is displayed in the legend. Bar opacity is controlled by the p-value threshold, with translucent bars representing insignificant results based on the provided p_value_threshold (R function 'barplot_trend_results').
 
+See the GitHub repository for details.
+
 Execution modes: sync-execute, async-execute
 
 Example inputs:
@@ -174,12 +176,35 @@ Example inputs:
           <cat:name>
             <gco:CharacterString>Process parameters</gco:CharacterString>
           </cat:name>
+          <cat:scope>
+            <gco:CharacterString>Process inputs and outputs</gco:CharacterString>
+          </cat:scope>
           <cat:versionNumber>
             <gco:CharacterString>0.1.0</gco:CharacterString>
           </cat:versionNumber>
+          <cat:versionDate>
+            <gco:Date>2026-10-08</gco:Date>
+          </cat:versionDate>
+          <gfc:producer>
+            <cit:CI_Responsibility>
+              <cit:role>
+                <cit:CI_RoleCode codeList="codeListLocation#CI_RoleCode" codeListValue="resourceProvider" />
+              </cit:role>
+              <cit:party>
+                <cit:CI_Organisation>
+                  <cit:name>
+                    <gco:CharacterString>https://www.odwb.be</gco:CharacterString>
+                  </cit:name>
+                </cit:CI_Organisation>
+              </cit:party>
+            </cit:CI_Responsibility>
+          </gfc:producer>
           <gfc:featureType>
             <gfc:FC_FeatureType>
               <gfc:typeName>outputs</gfc:typeName>
+              <gfc:isAbstract>
+                <gco:Boolean>false</gco:Boolean>
+              </gfc:isAbstract>
               <gfc:carrierOfCharacteristics>
                 <gfc:FC_FeatureAttribute>
                   <gfc:memberName>Barplot image (DPI 300)</gfc:memberName>
@@ -207,6 +232,9 @@ Example inputs:
           <gfc:featureType>
             <gfc:FC_FeatureType>
               <gfc:typeName>inputs</gfc:typeName>
+              <gfc:isAbstract>
+                <gco:Boolean>false</gco:Boolean>
+              </gfc:isAbstract>
               <gfc:carrierOfCharacteristics>
                 <gfc:FC_FeatureAttribute>
                   <gfc:memberName>Input table</gfc:memberName>
@@ -452,18 +480,4 @@ Example inputs:
       </mrd:transferOptions>
     </mrd:MD_Distribution>
   </mdb:distributionInfo>
-  <mdb:resourceLineage>
-    <mrl:LI_Lineage>
-      <mrl:statement>
-        <gco:CharacterString />
-      </mrl:statement>
-      <mrl:scope>
-        <mcc:MD_Scope>
-          <mcc:level>
-            <mcc:MD_ScopeCode codeList="http://standards.iso.org/iso/19115/resources/Codelists/cat/codelists.xml#MD_ScopeCode" codeListValue="service" />
-          </mcc:level>
-        </mcc:MD_Scope>
-      </mrl:scope>
-    </mrl:LI_Lineage>
-  </mdb:resourceLineage>
 </mdb:MD_Metadata>

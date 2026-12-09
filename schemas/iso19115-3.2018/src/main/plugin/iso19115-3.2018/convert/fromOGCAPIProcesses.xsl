@@ -11,7 +11,6 @@
                 xmlns:cit="http://standards.iso.org/iso/19115/-3/cit/2.0"
                 xmlns:mcc="http://standards.iso.org/iso/19115/-3/mcc/1.0"
                 xmlns:mri="http://standards.iso.org/iso/19115/-3/mri/1.0"
-                xmlns:mrl="http://standards.iso.org/iso/19115/-3/mrl/2.0"
                 xmlns:srv="http://standards.iso.org/iso/19115/-3/srv/2.0"
                 xmlns:xlink="http://www.w3.org/1999/xlink"
                 exclude-result-prefixes="#all">
@@ -139,7 +138,7 @@
           </xsl:variable>
           <mri:abstract>
             <gco:CharacterString>
-              <xsl:value-of select="string-join((normalize-space(description)[. != ''],
+              <xsl:value-of select="string-join((replace(description, '^\s+|\s+$', '')[. != ''],
                                                  replace($usage, '\s+$', '')[. != '']),
                                                 '&#10;&#10;')"/>
             </gco:CharacterString>
@@ -165,7 +164,7 @@
           </xsl:if>
 
           <xsl:variable name="keywords"
-                        select=".//keywords|use_case"/>
+                        select="keywords[. != '']|use_case[. != '']"/>
           <xsl:if test="count($keywords) > 0">
             <mri:descriptiveKeywords>
               <mri:MD_Keywords>
@@ -250,11 +249,35 @@
                 <cat:name>
                   <gco:CharacterString>Process parameters</gco:CharacterString>
                 </cat:name>
+                <cat:scope>
+                  <gco:CharacterString>Process inputs and outputs</gco:CharacterString>
+                </cat:scope>
                 <cat:versionNumber>
                   <gco:CharacterString>
                     <xsl:value-of select="version"/>
                   </gco:CharacterString>
                 </cat:versionNumber>
+                <cat:versionDate>
+                  <gco:Date>
+                    <xsl:value-of select="$date"/>
+                  </gco:Date>
+                </cat:versionDate>
+                <gfc:producer>
+                  <cit:CI_Responsibility>
+                    <cit:role>
+                      <cit:CI_RoleCode codeList="codeListLocation#CI_RoleCode" codeListValue="resourceProvider"/>
+                    </cit:role>
+                    <cit:party>
+                      <cit:CI_Organisation>
+                        <cit:name>
+                          <gco:CharacterString>
+                            <xsl:value-of select="nodeUrl"/>
+                          </gco:CharacterString>
+                        </cit:name>
+                      </cit:CI_Organisation>
+                    </cit:party>
+                  </cit:CI_Responsibility>
+                </gfc:producer>
 
                 <xsl:for-each select="inputs|outputs">
                   <gfc:featureType>
@@ -262,6 +285,9 @@
                       <gfc:typeName>
                         <xsl:value-of select="name()"/>
                       </gfc:typeName>
+                      <gfc:isAbstract>
+                        <gco:Boolean>false</gco:Boolean>
+                      </gfc:isAbstract>
                       <xsl:for-each select="*">
                         <gfc:carrierOfCharacteristics>
                           <gfc:FC_FeatureAttribute>
@@ -322,9 +348,7 @@
               <mrd:formatSpecificationCitation>
                 <cit:CI_Citation>
                   <cit:title>
-                    <gco:CharacterString>
-                      OGC API Processes
-                    </gco:CharacterString>
+                    <gco:CharacterString>OGC API Processes</gco:CharacterString>
                   </cit:title>
                 </cit:CI_Citation>
               </mrd:formatSpecificationCitation>
@@ -399,25 +423,6 @@
           </mrd:transferOptions>
         </mrd:MD_Distribution>
       </mdb:distributionInfo>
-
-      <mdb:resourceLineage>
-        <mrl:LI_Lineage>
-          <mrl:statement>
-            <gco:CharacterString>
-
-            </gco:CharacterString>
-          </mrl:statement>
-          <mrl:scope>
-            <mcc:MD_Scope>
-              <mcc:level>
-                <mcc:MD_ScopeCode
-                  codeList="http://standards.iso.org/iso/19115/resources/Codelists/cat/codelists.xml#MD_ScopeCode"
-                  codeListValue="service"/>
-              </mcc:level>
-            </mcc:MD_Scope>
-          </mrl:scope>
-        </mrl:LI_Lineage>
-      </mdb:resourceLineage>
     </mdb:MD_Metadata>
   </xsl:template>
 

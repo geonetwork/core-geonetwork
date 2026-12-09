@@ -3,7 +3,7 @@
   "id":"barplot-trend-results",
   "use_case":"Daugava",
   "title":"Visualisation of statistical analysis results",
-  "description":"This process visualizes statistical analysis results, where the test value (stat.value) is plotted on the Y-axis and id are plotted on the X-axis. Bar color is determined by groups and is displayed in the legend. Bar opacity is controlled by the p-value threshold, with translucent bars representing insignificant results based on the provided p_value_threshold (R function 'barplot_trend_results').",
+  "description":"This process visualizes statistical analysis results, where the test value (stat.value) is plotted on the Y-axis and id are plotted on the X-axis. Bar color is determined by groups and is displayed in the legend. Bar opacity is controlled by the p-value threshold, with translucent bars representing insignificant results based on the provided p_value_threshold (R function 'barplot_trend_results').\n\nSee the GitHub repository for details.",
   "jobControlOptions":[
     "sync-execute",
     "async-execute"
@@ -116,7 +116,7 @@
       },
       "minOccurs":1,
       "maxOccurs":1,
-      "keywords":[]
+      "keywords":["csv"]
     },
     "colname_id":{
       "title":"Column name for identifier",
