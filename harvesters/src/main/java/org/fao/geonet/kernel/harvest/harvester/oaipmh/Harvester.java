@@ -1,5 +1,5 @@
 //=============================================================================
-//===	Copyright (C) 2001-2025 Food and Agriculture Organization of the
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===	and United Nations Environment Programme (UNEP)
 //===
@@ -316,7 +316,6 @@ class Harvester extends BaseAligner<OaiPmhParams> implements IHarvester<HarvestR
                             processParams.put("mdChangeDate", ri.changeDate);
                             updateMetadata(t, ri, metadataUtils.findOneByUuid(ri.id),
                                 processName, processParams, true);
-                            result.updatedMetadata++;
                             break;
                         case RANDOM:
                             if (log.isDebugEnabled()) {
@@ -614,8 +613,6 @@ class Harvester extends BaseAligner<OaiPmhParams> implements IHarvester<HarvestR
             addCategories(metadata, params.getCategories(), localCateg, context, null, true);
 
             metadataManager.flush();
-            dataMan.indexMetadata(id, Math.random() < 0.01);
-            result.updatedMetadata++;
             metadataIndexer.indexMetadata(id, true, IndexingMode.full);
             result.updatedMetadata++;
         }

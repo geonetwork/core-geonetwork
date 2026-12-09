@@ -246,7 +246,6 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
                                     params.useChangeDateForUpdate(),
                                     localUuids.getChangeDate(ri.uuid), true);
                                 log.info("Overriding record with uuid " + ri.uuid);
-                                result.updatedMetadata++;
 
                                 if (params.isIfRecordExistAppendPrivileges()) {
                                     addPrivileges(id, params.getPrivileges(), localGroups, context);
@@ -315,6 +314,8 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
         final Element[] md = {null};
         final Element[] publicFiles = {null};
         final Element[] privateFiles = {null};
+        // Set when the record is rejected (e.g. it doesn't validate): nothing else must be written for it.
+        final boolean[] rejected = {false};
 
         if (localUuids.getID(ri.uuid) == null && !force) {
             log.info("  - Skipped metadata managed by another harvesting node. uuid:" + ri.uuid + ", name:" + params.getName());
@@ -350,12 +351,15 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
                         }
 
                         public void handleInfo(Element info, int index) throws Exception {
-                            updateMetadata(ri, id, md[index], info, localRating, force);
+                            rejected[index] = !updateMetadata(ri, id, md[index], info, localRating, force);
                             publicFiles[index] = info.getChild("public");
                             privateFiles[index] = info.getChild("private");
                         }
 
                         public void handlePublicFile(String file, String changeDate, InputStream is, int index) throws Exception {
+                            if (rejected[index]) {
+                                return;
+                            }
                             handleFile(id, file, MetadataResourceVisibility.PUBLIC, changeDate, is, publicFiles[index]);
                         }
 
@@ -367,6 +371,9 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
                         public void handlePrivateFile(String file,
                                                       String changeDate, InputStream is, int index)
                             throws Exception {
+                            if (rejected[index]) {
+                                return;
+                            }
                             handleFile(id, file, MetadataResourceVisibility.PRIVATE, changeDate, is, privateFiles[index]);
                         }
 
@@ -396,10 +403,11 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
      * @param info        the {@link Element} containing additional metadata information, such as rating and popularity
      * @param localRating a boolean indicating whether local rating values should be preserved or replaced
      * @param force       a boolean flag indicating whether the update should occur regardless of change date or other conditions
+     * @return {@code false} if the record was rejected because it doesn't validate (nothing was changed), {@code true} otherwise
      * @throws Exception if there are issues with metadata validation, processing, database operations, or indexing
      */
-    private void updateMetadata(RecordInfo ri, String id, Element md,
-                                Element info, boolean localRating, boolean force) throws Exception {
+    private boolean updateMetadata(RecordInfo ri, String id, Element md,
+                                   Element info, boolean localRating, boolean force) throws Exception {
         String date = localUuids.getChangeDate(ri.uuid);
 
 
@@ -413,7 +421,7 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
         } catch (Exception e) {
             log.info("Ignoring invalid metadata uuid: " + ri.uuid);
             result.doesNotValidate++;
-            return;
+            return false;
         }
 
         Metadata metadata;
@@ -511,6 +519,7 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
         metadataManager.save(metadata);
 
         metadataIndexer.indexMetadata(id, true, IndexingMode.full);
+        return true;
     }
 
     /**
