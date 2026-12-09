@@ -24,6 +24,7 @@ package org.fao.geonet.kernel.harvest.harvester.database;
 
 import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -36,6 +37,7 @@ import jeeves.server.context.ServiceContext;
 import org.fao.geonet.GeonetContext;
 import org.fao.geonet.Logger;
 import org.fao.geonet.constants.Geonet;
+import org.fao.geonet.domain.Metadata;
 import org.fao.geonet.kernel.DataManager;
 import org.fao.geonet.kernel.HarvestValidationEnum;
 import org.fao.geonet.kernel.SchemaManager;
@@ -46,7 +48,9 @@ import org.fao.geonet.kernel.datamanager.IMetadataUtils;
 import org.fao.geonet.kernel.harvest.harvester.AbstractParams;
 import org.fao.geonet.kernel.harvest.harvester.HarvestResult;
 import org.fao.geonet.kernel.harvest.harvester.UUIDMapper;
+import org.fao.geonet.repository.MetadataCategoryRepository;
 import org.fao.geonet.repository.MetadataRepository;
+import org.fao.geonet.repository.OperationAllowedRepository;
 import org.jdom.Element;
 import org.junit.Before;
 import org.junit.Test;
@@ -55,7 +59,7 @@ import org.junit.Test;
  * Regression tests for #9432 on the database harvester: the UUID collision {@code SKIP} policy is
  * resolved <em>before</em> validation, so a record that already exists from another source is
  * counted as {@code uuidSkipped} without being validated (and therefore never ends up as
- * {@code doesNotValidate}).
+ * {@code doesNotValidate}). Also covers the id returned for the {@code RANDOM} collision policy.
  */
 public class DatabaseHarvesterAlignerTest {
 
@@ -66,6 +70,7 @@ public class DatabaseHarvesterAlignerTest {
     private ServiceContext context;
     private IMetadataSchemaUtils metadataSchemaUtils;
     private IMetadataUtils metadataUtils;
+    private IMetadataManager metadataManager;
     private DatabaseHarvesterParams params;
     private DatabaseHarvesterAligner aligner;
 
@@ -74,11 +79,12 @@ public class DatabaseHarvesterAlignerTest {
         context = mock(ServiceContext.class);
         metadataSchemaUtils = mock(IMetadataSchemaUtils.class);
         metadataUtils = mock(IMetadataUtils.class);
+        metadataManager = mock(IMetadataManager.class);
 
         GeonetContext gc = mock(GeonetContext.class);
         when(context.getHandlerContext(Geonet.CONTEXT_NAME)).thenReturn(gc);
         when(gc.getBean(DataManager.class)).thenReturn(mock(DataManager.class));
-        when(gc.getBean(IMetadataManager.class)).thenReturn(mock(IMetadataManager.class));
+        when(gc.getBean(IMetadataManager.class)).thenReturn(metadataManager);
         when(gc.getBean(IMetadataSchemaUtils.class)).thenReturn(metadataSchemaUtils);
         when(gc.getBean(IMetadataUtils.class)).thenReturn(metadataUtils);
         when(gc.getBean(IMetadataIndexer.class)).thenReturn(mock(IMetadataIndexer.class));
@@ -121,6 +127,38 @@ public class DatabaseHarvesterAlignerTest {
             1, result.doesNotValidate);
         assertEquals("A record rejected by validation must not be skipped",
             0, result.uuidSkipped);
+    }
+
+    /**
+     * With the RANDOM collision policy the record is inserted under a new UUID: processMetadata() must
+     * return the id of that new record (not the id of the colliding record from the other source), so it
+     * is kept in the list of harvested ids and not deleted at the end of the harvest.
+     */
+    @Test
+    public void collidingRecordWithRandomPolicyReturnsIdOfInsertedRecord() throws Exception {
+        params.setOverrideUuid(AbstractParams.OverrideUuid.RANDOM);
+        params.setValidate(HarvestValidationEnum.NOVALIDATION);
+        params.setOwnerId("1");
+        Element md = givenARecord();
+        givenCollisionFromAnotherSource();
+
+        // Beans used by addMetadata() (categories, privileges) and the inserted record.
+        MetadataCategoryRepository metadataCategoryRepository = mock(MetadataCategoryRepository.class);
+        when(metadataCategoryRepository.findAll()).thenReturn(new ArrayList<>());
+        when(context.getBean(MetadataCategoryRepository.class)).thenReturn(metadataCategoryRepository);
+        when(context.getBean(OperationAllowedRepository.class)).thenReturn(mock(OperationAllowedRepository.class));
+        when(context.getBean(DataManager.class)).thenReturn(mock(DataManager.class));
+        Metadata inserted = new Metadata();
+        inserted.setId(42);
+        when(metadataManager.insertMetadata(eq(context), any(), any(), any(), anyBoolean(), any(), anyBoolean(), any()))
+            .thenReturn(inserted);
+
+        String id = aligner.processMetadata(md);
+
+        assertEquals("The id of the record inserted with a random UUID must be returned", "42", id);
+        HarvestResult result = harvestResult();
+        assertEquals(1, result.datasetUuidExist);
+        assertEquals(1, result.addedMetadata);
     }
 
     private Element givenARecord() throws Exception {
