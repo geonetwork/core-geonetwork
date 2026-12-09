@@ -238,9 +238,10 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
             case OVERRIDE:
                 Metadata existingMetadata = metadataRepository.findOneByUuid(uuid);
                 RecordInfo existingRecordInfo = new RecordInfo(existingMetadata);
-                updateMetadata(rf, existingRecordInfo, true);
+                if (!updateMetadata(rf, existingRecordInfo, true)) {
+                    return;
+                }
                 log.info("Overriding record with uuid " + uuid);
-                result.updatedMetadata++;
 
                 if (params.isIfRecordExistAppendPrivileges()) {
                     addPrivileges(dataMan.getMetadataId(uuid),
@@ -271,7 +272,6 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
             // --- set uuid inside metadata and get new xml
             try {
                 md = dataMan.setUUID(schema, uuid, md);
-                result.addedMetadata++;
             } catch (Exception e) {
                 log.error("  - Failed to set uuid for metadata with remote path : "
                     + rf.getPath());
@@ -396,9 +396,11 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
         * @param rf
         * @param recordInfo
         * @param force
+        * @return true when the record is updated (and counted in updatedMetadata); false when it is
+        *     unchanged or could not be retrieved.
         * @throws Exception
      */
-    private void updateMetadata(RemoteFile rf, RecordInfo recordInfo, boolean force) throws Exception {
+    private boolean updateMetadata(RemoteFile rf, RecordInfo recordInfo, boolean force) throws Exception {
         Element md = null;
 
         // Get the change date from the metadata content. If not possible, get it from the file change date if available
@@ -412,7 +414,7 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
             md = retrieveMetadata(rf);
 
             if (md == null) {
-                return;
+                return false;
             }
 
             try {
@@ -425,7 +427,7 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
                 }
             } catch (Exception e) {
                 log.error("  - Failed to set uuid for metadata with remote path : " + rf.getPath());
-                return;
+                return false;
             }
 
 
@@ -455,7 +457,7 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
                 md = retrieveMetadata(rf);
 
                 if (md == null) {
-                    return;
+                    return false;
                 }
 
                 try {
@@ -468,7 +470,7 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
                     }
                 } catch (Exception e) {
                     log.error("  - Failed to set uuid for metadata with remote path : " + rf.getPath());
-                    return;
+                    return false;
                 }
 
 
@@ -539,7 +541,10 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
             dataMan.flush();
 
             dataMan.indexMetadata(recordInfo.id, true);
+            result.updatedMetadata++;
+            return true;
         }
+        return false;
     }
 }
 
