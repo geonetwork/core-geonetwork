@@ -87,12 +87,14 @@ public class RecordInfo {
         uuid = record.getChildText("uuid");
         isTemplate = record.getChildText("istemplate");
         changeDate = record.getChildText("changedate");
+        schema = record.getChildText("schema");
     }
     public RecordInfo(AbstractMetadata record) {
         id = "" + record.getId();
         uuid = record.getUuid();
         isTemplate = record.getDataInfo().getType().codeString;
         changeDate = record.getDataInfo().getChangeDate().getDateAndTime();
+        schema = record.getDataInfo().getSchemaId();
     }
 
     public int hashCode() {
