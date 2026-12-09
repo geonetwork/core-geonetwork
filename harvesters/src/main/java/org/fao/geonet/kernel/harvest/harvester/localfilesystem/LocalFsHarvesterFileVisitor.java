@@ -44,6 +44,7 @@ import org.fao.geonet.kernel.harvest.harvester.CategoryMapper;
 import org.fao.geonet.kernel.harvest.harvester.GroupMapper;
 import org.fao.geonet.kernel.harvest.harvester.HarvestResult;
 import org.fao.geonet.kernel.harvest.harvester.csw.Aligner;
+import org.fao.geonet.kernel.mef.Importer;
 import org.fao.geonet.kernel.mef.MEFLib;
 import org.fao.geonet.repository.MetadataRepository;
 import org.fao.geonet.repository.Updater;
@@ -423,30 +424,36 @@ class LocalFsHarvesterFileVisitor extends SimpleFileVisitor<Path> {
             }
 
 
-            List<String> ids = MEFLib.doImport(
-                fileType,
-                uuidAction,
-                style,
-                params.getUuid(),
-                isTemplate,
-                Iterables.toArray(params.getCategories(), String.class),
-                params.getOwnerIdGroup(),
-                params.getValidate() != NOVALIDATION,
-                false, context, file);
-            for (String id : ids) {
-                harvester.getLogger().debug(String.format("Metadata imported from MEF: %s", id));
-                context.getBean(MetadataRepository.class).update(Integer.valueOf(id), new Updater<Metadata>() {
-                    @Override
-                    public void apply(@Nonnull final Metadata metadata) {
-                        metadata.getHarvestInfo().setHarvested(true);
-                        metadata.getHarvestInfo().setUuid(params.getUuid());
-                        metadata.getSourceInfo().setOwner(aligner.getOwner());
-                    }
-                });
-                aligner.addPrivileges(id, params.getPrivileges(), localGroups, context);
-                listOfRecordsToIndex.add(Integer.valueOf(id));
-                listOfRecords.add(Integer.valueOf(id));
-                result.addedMetadata++;
+            // Records stored before a failure in a multi-record MEF must still be marked as harvested,
+            // so the ids are collected in a list that is processed even if the import throws.
+            List<String> ids = new ArrayList<>();
+            try {
+                Importer.doImport(
+                    fileType,
+                    uuidAction,
+                    style,
+                    params.getUuid(),
+                    isTemplate,
+                    Iterables.toArray(params.getCategories(), String.class),
+                    params.getOwnerIdGroup(),
+                    params.getValidate() != NOVALIDATION,
+                    false, context, file, ids);
+            } finally {
+                for (String id : ids) {
+                    harvester.getLogger().debug(String.format("Metadata imported from MEF: %s", id));
+                    context.getBean(MetadataRepository.class).update(Integer.valueOf(id), new Updater<Metadata>() {
+                        @Override
+                        public void apply(@Nonnull final Metadata metadata) {
+                            metadata.getHarvestInfo().setHarvested(true);
+                            metadata.getHarvestInfo().setUuid(params.getUuid());
+                            metadata.getSourceInfo().setOwner(aligner.getOwner());
+                        }
+                    });
+                    aligner.addPrivileges(id, params.getPrivileges(), localGroups, context);
+                    listOfRecordsToIndex.add(Integer.valueOf(id));
+                    listOfRecords.add(Integer.valueOf(id));
+                    result.addedMetadata++;
+                }
             }
         } catch (Exception e) {
             harvester.getLogger().error("Error retrieving MEF from file {}, ignoring", filePath);

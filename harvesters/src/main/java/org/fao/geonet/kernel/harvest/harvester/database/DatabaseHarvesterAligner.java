@@ -185,7 +185,7 @@ class DatabaseHarvesterAligner extends BaseAligner<DatabaseHarvesterParams> impl
      * @return
      * @throws Exception
      */
-    private String processMetadata(Element metadataElement) throws Exception {
+    String processMetadata(Element metadataElement) throws Exception {
 
         String id = "";
 
@@ -242,7 +242,8 @@ class DatabaseHarvesterAligner extends BaseAligner<DatabaseHarvesterParams> impl
                     break;
                 case RANDOM:
                     log.debug(String.format("Generating random uuid for remote record with uuid %s", uuid));
-                    addMetadata(metadataElement, UUID.randomUUID().toString(), schema);
+                    id = addMetadata(metadataElement, UUID.randomUUID().toString(), schema);
+                    result.addedMetadata++;
                     break;
                 case SKIP:
                     log.debug(String.format("Skipping record with uuid %s", uuid));

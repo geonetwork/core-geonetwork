@@ -29,8 +29,12 @@ import org.fao.geonet.AbstractCoreIntegrationTest;
 import org.fao.geonet.ZipUtil;
 import org.fao.geonet.constants.Params;
 import org.fao.geonet.domain.AbstractMetadata;
+import org.fao.geonet.domain.Metadata;
+import org.fao.geonet.domain.MetadataType;
 import org.fao.geonet.domain.User;
+import org.fao.geonet.kernel.setting.SettingManager;
 import org.fao.geonet.repository.MetadataRepository;
+import org.fao.geonet.repository.Updater;
 import org.fao.geonet.utils.IO;
 import org.jdom.Element;
 import org.junit.Test;
@@ -42,10 +46,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+
+import javax.annotation.Nonnull;
 
 import static junit.framework.Assert.assertNotNull;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /**
  * Test MEF.
@@ -90,6 +98,44 @@ public class MEFLibIntegrationTest extends AbstractCoreIntegrationTest {
             assertNotNull(metadata);
             assertEquals(admin.getId(), metadata.getSourceInfo().getOwner().intValue());
         }
+    }
+
+    /**
+     * When a record of a MEF2 file fails, the ids of the records stored before it are still available to the caller.
+     */
+    @Test
+    public void testDoImportMefVersion2KeepsIdsStoredBeforeFailure() throws Exception {
+        ServiceContext context = createServiceContext();
+        final Path resource = IO.toPath(MEFLibIntegrationTest.class.getResource("mef2-example-2md.zip").toURI());
+        loginAsAdmin(context);
+
+        final List<String> firstImport = MEFLib.doImport(new Element("request"), context, resource, getStyleSheets());
+        assertEquals(2, firstImport.size());
+
+        // Free the uuid of the first visited record so that it imports again, while the second one
+        // still exists and fails with "Record already exists" (UuidAction.NOTHING).
+        final String firstUuid = _metadataRepo.findById(Integer.parseInt(firstImport.get(0))).get().getUuid();
+        final String secondUuid = _metadataRepo.findById(Integer.parseInt(firstImport.get(1))).get().getUuid();
+        _metadataRepo.update(Integer.parseInt(firstImport.get(0)), new Updater<Metadata>() {
+            @Override
+            public void apply(@Nonnull Metadata metadata) {
+                metadata.setUuid(UUID.randomUUID().toString());
+            }
+        });
+
+        final List<String> importedIds = new ArrayList<>();
+        try {
+            Importer.doImport("mef2", MEFLib.UuidAction.NOTHING, "_none_",
+                context.getBean(SettingManager.class).getSiteId(), MetadataType.METADATA,
+                new String[]{""}, "", false, false, context, resource, importedIds);
+            fail("Import of the second record should fail because it already exists");
+        } catch (Exception e) {
+            assertTrue(e.getMessage(), e.getMessage().contains(secondUuid));
+        }
+
+        assertEquals(1, importedIds.size());
+        final AbstractMetadata metadata = _metadataRepo.findById(Integer.parseInt(importedIds.get(0))).get();
+        assertEquals(firstUuid, metadata.getUuid());
     }
 
     public static class ImportMetadata {
