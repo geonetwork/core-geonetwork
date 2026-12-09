@@ -925,11 +925,14 @@ public class EsSearchManager implements ISearchManager {
                 Hit h = (Hit) r;
 
                 Map<?, ?> source = objectMapper.convertValue(h.source(), Map.class);
-                // The document id is the record UUID, but callers match these keys
-                // against the database internal id, so key on the indexed id field.
+                // Key on the database id, not the document id (the UUID); skip documents without one.
                 Object recordId = source.get(Geonet.IndexFieldNames.ID);
+                if (recordId == null || StringUtils.isBlank(recordId.toString())) {
+                    LOGGER.warn("Index document {} has no record id; skipped by the database synchronization.", h.id());
+                    return;
+                }
 
-                docs.put(recordId != null ? recordId.toString() : h.id(),
+                docs.put(recordId.toString(),
                     (String) source.get(Geonet.IndexFieldNames.DATABASE_CHANGE_DATE));
             });
         } catch (Exception e) {

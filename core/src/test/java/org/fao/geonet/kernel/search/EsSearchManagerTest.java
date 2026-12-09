@@ -68,9 +68,12 @@ public class EsSearchManagerTest {
             Map.of("id", "123", "changeDate", "2026-01-01T10:00:00"));
         Hit<Object> recordWithoutIdField = hit("another-uuid",
             Map.of("changeDate", "2026-01-02T10:00:00"));
+        // An indexing error placeholder whose record could not be read has an empty id.
+        Hit<Object> placeholderWithEmptyId = hit("third-uuid",
+            Map.of("id", "", "indexingError", true));
 
         HitsMetadata<Object> hits = mock(HitsMetadata.class);
-        when(hits.hits()).thenReturn(List.of(record, recordWithoutIdField));
+        when(hits.hits()).thenReturn(List.of(record, recordWithoutIdField, placeholderWithEmptyId));
         SearchResponse<Object> response = mock(SearchResponse.class);
         when(response.hits()).thenReturn(hits);
 
@@ -83,9 +86,8 @@ public class EsSearchManagerTest {
 
         Map<String, String> docs = manager.getDocsChangeDate();
 
-        assertEquals(2, docs.size());
-        assertEquals("2026-01-01T10:00:00", docs.get("123"));
-        assertEquals("2026-01-02T10:00:00", docs.get("another-uuid"));
+        // Documents without a record id cannot be matched with the database and are left out.
+        assertEquals(Map.of("123", "2026-01-01T10:00:00"), docs);
     }
 
     @SuppressWarnings("unchecked")
