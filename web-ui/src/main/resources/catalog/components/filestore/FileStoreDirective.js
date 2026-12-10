@@ -417,11 +417,14 @@
                     .then(function (response) {
                       scope.editingResource = false;
                       updateVisibilityEditingPanel(index, false);
-                      scope.loadMetadataResources();
 
                       // Refresh the onlinesrc service to update the resource list and the metadata form
                       // with the new resource name.
                       gnOnlinesrc.refresh();
+
+                      // Reload every file store list on the page (not only this one),
+                      // so the file picker also shows the new name.
+                      $rootScope.$broadcast("gnFileStoreUploadDone");
                     });
                 } else {
                   scope.duplicatedFilename = true;
@@ -462,7 +465,11 @@
             };
 
             scope.deleteResource = function (r) {
-              gnfilestoreService.delete(r).then(scope.loadMetadataResources);
+              gnfilestoreService.delete(r).then(function () {
+                // Reload every file store list on the page (not only this one),
+                // so the file picker also drops the deleted file.
+                $rootScope.$broadcast("gnFileStoreUploadDone");
+              });
             };
 
             scope.$on("gnFileStoreUploadDone", function (evt, data) {
