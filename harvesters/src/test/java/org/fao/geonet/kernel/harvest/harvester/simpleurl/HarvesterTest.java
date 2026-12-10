@@ -1,3 +1,26 @@
+//=============================================================================
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
+//===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
+//===	and United Nations Environment Programme (UNEP)
+//===
+//===	This program is free software; you can redistribute it and/or modify
+//===	it under the terms of the GNU General Public License as published by
+//===	the Free Software Foundation; either version 2 of the License, or (at
+//===	your option) any later version.
+//===
+//===	This program is distributed in the hope that it will be useful, but
+//===	WITHOUT ANY WARRANTY; without even the implied warranty of
+//===	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+//===	General Public License for more details.
+//===
+//===	You should have received a copy of the GNU General Public License
+//===	along with this program; if not, write to the Free Software
+//===	Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
+//===
+//===	Contact: Jeroen Ticheler - FAO - Viale delle Terme di Caracalla 2,
+//===	Rome - Italy. email: geonetwork@osgeo.org
+//==============================================================================
+
 package org.fao.geonet.kernel.harvest.harvester.simpleurl;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -59,6 +82,19 @@ public class HarvesterTest {
     }
 
     @Test
+    public void test_isSameOrigin() {
+        String source = "https://example.org/pygeoapi/processes?f=json";
+        assertTrue(Harvester.isSameOrigin(source, "https://example.org/pygeoapi/processes/p1?f=json"));
+        assertTrue(Harvester.isSameOrigin(source, "https://EXAMPLE.org:443/other"));
+        assertFalse(Harvester.isSameOrigin(source, "http://example.org/pygeoapi/processes/p1"));
+        assertFalse(Harvester.isSameOrigin(source, "https://example.org:8443/pygeoapi/processes/p1"));
+        assertFalse(Harvester.isSameOrigin(source, "https://example.org.evil.com/collect"));
+        assertFalse(Harvester.isSameOrigin(source, "https://evil.com/?u=https://example.org"));
+        assertFalse(Harvester.isSameOrigin(source, "http://169.254.169.254/latest/meta-data"));
+        assertFalse(Harvester.isSameOrigin(source, "not a url"));
+    }
+
+    @Test
     public void test_determineJsonPathMode() {
         final SimpleUrlParams params = new SimpleUrlParams(null);
         final Harvester harvester = new Harvester(null, Log.createLogger("TEST"), null, params, new ArrayList<>());
@@ -80,5 +116,49 @@ public class HarvesterTest {
 
         List<JsonNode> pathNodes = harvester.selectJsonRecords(json, SimpleUrlPathMode.JSONPATH, "$.records[*]");
         assertEquals(2, pathNodes.size());
+    }
+
+    @Test
+    public void test_findAllUrlsInJson_collectsProcessSelfLinks() throws Exception {
+        final SimpleUrlParams params = new SimpleUrlParams(null);
+        final Harvester harvester = new Harvester(null, Log.createLogger("TEST"), null, params, new ArrayList<>());
+        final ObjectMapper objectMapper = new ObjectMapper();
+
+        // Shape of an OGC API Processes list (eg. pygeoapi /processes?f=json)
+        JsonNode json = objectMapper.readTree("{\"processes\":["
+            + "{\"id\":\"hello-world\",\"links\":["
+            + "{\"rel\":\"self\",\"href\":\"https://example.org/processes/hello-world?f=json\"},"
+            + "{\"rel\":\"alternate\",\"href\":\"https://example.org/processes/hello-world?f=html\"}]},"
+            + "{\"id\":\"check-names\",\"links\":["
+            + "{\"rel\":\"alternate\",\"href\":\"https://example.org/processes/check-names?f=html\"},"
+            + "{\"rel\":\"self\",\"href\":\"https://example.org/processes/check-names?f=json\"}]}"
+            + "]}");
+
+        List<String> urls = harvester.findAllUrlsInJson("$.processes[*].links[?(@.rel=='self')].href", json);
+        assertEquals(List.of(
+            "https://example.org/processes/hello-world?f=json",
+            "https://example.org/processes/check-names?f=json"), urls);
+
+        assertTrue(harvester.findAllUrlsInJson("$.processes[*].links[?(@.rel=='execute')].href", json).isEmpty());
+    }
+
+    @Test
+    public void test_resolveCrawledUrl() {
+        String doc = "https://ogc.example.org/api/processes?f=json";
+        assertEquals("https://ogc.example.org/api/processes/buffer?f=json",
+            Harvester.resolveCrawledUrl(doc, "processes/buffer?f=json"));
+        assertEquals("https://ogc.example.org/api/processes/clip?f=json",
+            Harvester.resolveCrawledUrl(doc, "/api/processes/clip?f=json"));
+        assertEquals("https://other.org/x",
+            Harvester.resolveCrawledUrl(doc, "https://other.org/x"));
+        assertNull(Harvester.resolveCrawledUrl(doc, "not a url {id}"));
+    }
+
+    @Test
+    public void test_buildCrawledRecordUuid_differsPerServer() {
+        String a = Harvester.buildCrawledRecordUuid("https://a.org/pygeoapi/processes/hello-world", "hello-world");
+        String b = Harvester.buildCrawledRecordUuid("https://b.org/pygeoapi/processes/hello-world", "hello-world");
+        assertNotEquals(a, b);
+        assertEquals(a, Harvester.buildCrawledRecordUuid("https://a.org/pygeoapi/processes/hello-world", "hello-world"));
     }
 }
