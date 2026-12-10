@@ -1,5 +1,5 @@
 //=============================================================================
-//===	Copyright (C) 2001-2024 Food and Agriculture Organization of the
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===	and United Nations Environment Programme (UNEP)
 //===
@@ -92,6 +92,17 @@ public class Importer {
     public static List<String> doImport(String fileType, final MEFLib.UuidAction uuidAction, final String style, final String source,
                                         final MetadataType isTemplate, final String[] category, final String groupId, final boolean validate, final boolean assign,
                                         final ServiceContext context, final Path mefFile) throws Exception {
+        return doImport(fileType, uuidAction, style, source, isTemplate, category, groupId, validate, assign, context, mefFile,
+            new ArrayList<>());
+    }
+
+    /**
+     * Same as above, but stores the ids of the imported records in {@code importedIds} as they are created,
+     * so the caller still gets the ids of the records stored before a failure if an exception is thrown.
+     */
+    public static List<String> doImport(String fileType, final MEFLib.UuidAction uuidAction, final String style, final String source,
+                                        final MetadataType isTemplate, final String[] category, final String groupId, final boolean validate, final boolean assign,
+                                        final ServiceContext context, final Path mefFile, final List<String> importedIds) throws Exception {
         ApplicationContext applicationContext = ApplicationContextHolder.get();
         final IMetadataSchemaUtils metadataSchemaUtils = applicationContext.getBean(IMetadataSchemaUtils.class);
         final IMetadataUtils metadataUtils = applicationContext.getBean(IMetadataUtils.class);
@@ -105,7 +116,7 @@ public class Importer {
         // Load preferred schema and set to iso19139 by default
         String preferredSchema = applicationContext.getBean(ServiceConfig.class).getValue("preferredSchema", "iso19139");
 
-        final List<String> metadataIdMap = new ArrayList<>();
+        final List<String> metadataIdMap = importedIds;
         final List<Element> md = new ArrayList<>();
         final List<Element> fc = new ArrayList<>();
 
