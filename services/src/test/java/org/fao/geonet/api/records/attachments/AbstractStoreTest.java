@@ -45,6 +45,7 @@ import java.net.URLStreamHandler;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
@@ -58,6 +59,8 @@ import org.fao.geonet.repository.MetadataFileUploadRepository;
 import org.fao.geonet.kernel.datamanager.IMetadataIndexer;
 import org.fao.geonet.kernel.datamanager.IMetadataManager;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertNotNull;
 
 public abstract class AbstractStoreTest extends AbstractServiceIntegrationTest {
@@ -370,6 +373,40 @@ public abstract class AbstractStoreTest extends AbstractServiceIntegrationTest {
             assertEquals("Resource URL is correct",
                          "http://localhost:8080/srv/api/records/" + metadataUuid + "/attachments/" + filename,
                          resource.getUrl());
+        } finally {
+            getStore().delResources(context, metadataUuid, true);
+        }
+    }
+
+    @Test
+    public void testAttachmentsApiGetResourceWithRange() throws Exception {
+        final ServiceContext context = createServiceContext();
+        loginAsAdmin(context);
+        String metadataId = importMetadata(context);
+        String metadataUuid = metadataUtils.getMetadataUuid(metadataId);
+
+        getStore().delResources(context, metadataUuid, true);
+
+        String filename = "record-with-old-links.xml";
+        Path source = Paths.get(resources, filename);
+        MultipartFile file = new MockMultipartFile(filename, filename, "application/xml", Files.newInputStream(source));
+        getStore().putResource(context, metadataUuid, file, MetadataResourceVisibility.PUBLIC, true);
+        byte[] content = Files.readAllBytes(source);
+
+        try {
+            AttachmentsApi api = new AttachmentsApi(getStore(), metadataManager, metadataIndexer);
+            MockHttpServletRequest request = new MockHttpServletRequest("GET",
+                "/srv/api/records/" + metadataUuid + "/attachments/" + filename);
+            request.addHeader("Range", "bytes=100-199");
+            MockHttpServletResponse response = new MockHttpServletResponse();
+
+            api.getResource(metadataUuid, filename, true, null, request, response);
+
+            assertEquals(206, response.getStatus());
+            assertEquals("bytes 100-199/" + content.length, response.getHeader("Content-Range"));
+            assertEquals(100, response.getContentLengthLong());
+            assertArrayEquals("Body contains only the bytes of the range",
+                Arrays.copyOfRange(content, 100, 200), response.getContentAsByteArray());
         } finally {
             getStore().delResources(context, metadataUuid, true);
         }
