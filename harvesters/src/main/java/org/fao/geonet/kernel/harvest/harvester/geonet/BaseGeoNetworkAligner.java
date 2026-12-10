@@ -244,14 +244,16 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
 
                         switch (params.getOverrideUuid()) {
                             case OVERRIDE:
-                                updateMetadata(ri,
+                                boolean overridden = updateMetadata(ri,
                                     id,
                                     localRating.equals(RatingsSetting.BASIC),
                                     params.useChangeDateForUpdate(),
                                     localUuids.getChangeDate(ri.uuid), true);
                                 log.info("Overriding record with uuid " + ri.uuid);
 
-                                if (params.isIfRecordExistAppendPrivileges()) {
+                                // Only touch privileges of a record from another source once it has actually been
+                                // overridden (not when it was rejected by validation or could not be retrieved).
+                                if (overridden && params.isIfRecordExistAppendPrivileges()) {
                                     addPrivileges(id, params.getPrivileges(), localGroups, context);
                                     result.privilegesAppendedOnExistingRecord++;
                                 }
@@ -309,15 +311,17 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
      * @param useChangeDate   a boolean specifying whether to compare change dates for synchronized updates
      * @param localChangeDate the change date of the existing local metadata for comparison
      * @param force           a Boolean flag to enforce the metadata update regardless of conditions (e.g., ownership check)
+     * @return true if the local metadata was actually updated
      * @throws Exception if an error occurs while retrieving or processing the metadata
      */
-    private void updateMetadata(final RecordInfo ri, final String id, final boolean localRating,
+    private boolean updateMetadata(final RecordInfo ri, final String id, final boolean localRating,
                                 final boolean useChangeDate, String localChangeDate, Boolean force) throws Exception {
         final Element[] md = {null};
         final Element[] publicFiles = {null};
         final Element[] privateFiles = {null};
         // Set when the record is rejected (e.g. it doesn't validate): nothing else must be written for it.
         final boolean[] rejected = {false};
+        final boolean[] updated = {false};
 
         if (localUuids.getID(ri.uuid) == null && !force) {
             log.info("  - Skipped metadata managed by another harvesting node. uuid:" + ri.uuid + ", name:" + params.getName());
@@ -353,7 +357,8 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
                         }
 
                         public void handleInfo(Element info, int index) throws Exception {
-                            rejected[index] = !updateMetadata(ri, id, md[index], info, localRating, force);
+                            updated[index] = updateMetadata(ri, id, md[index], info, localRating, force);
+                            rejected[index] = !updated[index];
                             publicFiles[index] = info.getChild("public");
                             privateFiles[index] = info.getChild("private");
                         }
@@ -398,6 +403,7 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
                 result.unchangedMetadata++;
             }
         }
+        return updated[0];
     }
 
     /**
