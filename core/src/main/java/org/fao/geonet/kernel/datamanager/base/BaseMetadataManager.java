@@ -218,7 +218,9 @@ public class BaseMetadataManager implements IMetadataManager {
 
                 LOGGER_DATA_MANAGER.debug("- record ({})", id);
 
-                String idxLastChange = docs.get(id);
+                // Remove whatever the value is: an indexing error placeholder has no
+                // change date, and the record must still not be taken for an orphan.
+                String idxLastChange = docs.remove(id);
 
                 // if metadata is not indexed index it
                 if (idxLastChange == null) {
@@ -227,8 +229,6 @@ public class BaseMetadataManager implements IMetadataManager {
 
                     // else, if indexed version is not the latest index it
                 } else {
-                    docs.remove(id);
-
                     String lastChange = result.two().toString();
 
                     LOGGER_DATA_MANAGER.debug("- lastChange: {}", lastChange);
@@ -264,7 +264,9 @@ public class BaseMetadataManager implements IMetadataManager {
         try (BatchingDeletionSubmitter submitter = new BatchingDeletionSubmitter()) {
             for (String id : docs.keySet()) {
                 LOGGER_DATA_MANAGER.debug("- removing record ({}) from index", id);
-                getSearchManager().deleteByQuery(String.format("+id:%s", id), submitter);
+                // Parsed as query_string syntax, where an unescaped ':' breaks the query.
+                getSearchManager().deleteByQuery(
+                    String.format("+id:%s", EsSearchManager.escapeQueryStringValue(id)), submitter);
             }
         }
     }

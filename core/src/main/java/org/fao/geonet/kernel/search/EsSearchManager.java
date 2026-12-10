@@ -924,7 +924,16 @@ public class EsSearchManager implements ISearchManager {
             response.hits().hits().forEach(r -> {
                 Hit h = (Hit) r;
 
-                docs.put(h.id(), (String) objectMapper.convertValue(h.source(), Map.class).get(Geonet.IndexFieldNames.DATABASE_CHANGE_DATE));
+                Map<?, ?> source = objectMapper.convertValue(h.source(), Map.class);
+                // Key on the database id, not the document id (the UUID); skip documents without one.
+                Object recordId = source.get(Geonet.IndexFieldNames.ID);
+                if (recordId == null || StringUtils.isBlank(recordId.toString())) {
+                    LOGGER.warn("Index document {} has no record id; skipped by the database synchronization.", h.id());
+                    return;
+                }
+
+                docs.put(recordId.toString(),
+                    (String) source.get(Geonet.IndexFieldNames.DATABASE_CHANGE_DATE));
             });
         } catch (Exception e) {
             LOGGER.error("Error while collecting all documents: {}", e.getMessage(), e);
