@@ -22,25 +22,32 @@
  */
 package org.fao.geonet.api.userfeedback.service;
 
+import org.fao.geonet.ApplicationContextHolder;
 import org.fao.geonet.domain.Metadata;
+import org.fao.geonet.domain.userfeedback.RatingCriteria;
 import org.fao.geonet.domain.userfeedback.UserFeedback;
 import org.fao.geonet.domain.userfeedback.UserFeedback.UserRatingStatus;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
 import org.fao.geonet.repository.MetadataRepository;
 import org.fao.geonet.repository.UserRepository;
+import org.fao.geonet.repository.userfeedback.RatingCriteriaRepository;
 import org.fao.geonet.repository.userfeedback.RatingRepository;
 import org.fao.geonet.repository.userfeedback.UserFeedbackRepository;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.context.ConfigurableApplicationContext;
 
 import java.util.Collections;
+import java.util.Date;
 
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -67,6 +74,11 @@ public class UserFeedbackDatabaseServiceTest {
     @Before
     public void setUp() {
         MockitoAnnotations.initMocks(this);
+    }
+
+    @After
+    public void tearDown() {
+        ApplicationContextHolder.clear();
     }
 
     @Test
@@ -108,6 +120,43 @@ public class UserFeedbackDatabaseServiceTest {
         inOrder.verify(userFeedbackRepository).findByMetadata_UuidAndStatusOrderByCreationDateDesc(
             "metadata-uuid", UserRatingStatus.PUBLISHED, null);
 
+        verify(dataManager).rateMetadata(12, "127.0.0.1", 0);
+    }
+
+    @Test
+    public void removeUserFeedbackResetsRatingWhenNoRatedFeedbackRemains() throws Exception {
+        RatingCriteriaRepository criteriaRepository = mock(RatingCriteriaRepository.class);
+        when(criteriaRepository.findAll()).thenReturn(
+            Collections.singletonList(new RatingCriteria().setId(RatingCriteria.AVERAGE_ID)));
+        ConfigurableApplicationContext applicationContext = mock(ConfigurableApplicationContext.class);
+        when(applicationContext.getBean(RatingCriteriaRepository.class)).thenReturn(criteriaRepository);
+        ApplicationContextHolder.set(applicationContext);
+
+        Metadata metadata = new Metadata();
+        metadata.setId(12);
+        metadata.setUuid("metadata-uuid");
+
+        UserFeedback rated = new UserFeedback();
+        rated.setUuid("rated");
+        rated.setMetadata(metadata);
+
+        // Published feedback with a comment and no rating
+        UserFeedback commentOnly = new UserFeedback();
+        commentOnly.setUuid("comment-only");
+        commentOnly.setMetadata(metadata);
+        commentOnly.setStatus(UserRatingStatus.PUBLISHED);
+        commentOnly.setCreationDate(new Date());
+        commentOnly.setDetailedRatingList(Collections.emptyList());
+
+        when(userFeedbackRepository.findByUuid("rated")).thenReturn(rated);
+        when(userFeedbackRepository.findByParent_Uuid("rated")).thenReturn(Collections.emptyList());
+        when(userFeedbackRepository.findByMetadata_UuidAndStatusOrderByCreationDateDesc(
+            eq("metadata-uuid"), eq(UserRatingStatus.PUBLISHED), isNull()))
+            .thenReturn(Collections.singletonList(commentOnly));
+
+        service.removeUserFeedback("rated", "127.0.0.1");
+
+        verify(userFeedbackRepository).delete(rated);
         verify(dataManager).rateMetadata(12, "127.0.0.1", 0);
     }
 }
