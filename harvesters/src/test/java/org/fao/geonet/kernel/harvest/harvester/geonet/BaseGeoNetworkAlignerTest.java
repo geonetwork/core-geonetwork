@@ -89,8 +89,9 @@ import org.junit.rules.TemporaryFolder;
 /**
  * Regression tests for {@link BaseGeoNetworkAligner#updateMetadata}: the NullPointerException when a
  * {@link RecordInfo} coming from the local catalog has a {@code null} schema (see #9351), the
- * {@code updatedMetadata} counter with the UUID collision policy OVERRIDE, and no MEF resources
- * written / no reindex when the update of an existing record is rejected because it doesn't validate.
+ * {@code updatedMetadata} counter with the UUID collision policy OVERRIDE, no MEF resources
+ * written / no reindex when the update of an existing record is rejected because it doesn't validate,
+ * and privileges handling of the OVERRIDE policy with "append privileges".
  */
 public class BaseGeoNetworkAlignerTest {
 
@@ -276,6 +277,52 @@ public class BaseGeoNetworkAlignerTest {
         verify(store, never()).putResource(any(), anyString(), anyString(), any(InputStream.class), any(Date.class),
             any(), anyBoolean());
         verify(metadataIndexer, never()).indexMetadata(any(), any(), any());
+    }
+
+    @Test
+    public void overrideAppendsPrivilegesWhenRecordIsOverridden() throws Throwable {
+        givenACollidingRecordWithOverridePolicy();
+        params.setIfRecordExistAppendPrivileges(true);
+        givenARetrievableMef();
+        when(metadataRepository.findOneById(Integer.parseInt(EXISTING_ID))).thenReturn(new Metadata());
+
+        aligner.align(remoteRecords(), new ArrayList<>());
+
+        assertEquals(1, result().updatedMetadata);
+        assertEquals(1, result().privilegesAppendedOnExistingRecord);
+    }
+
+    /**
+     * With the OVERRIDE collision policy, a record from another source that is rejected by validation is
+     * not overridden, so its privileges must not be changed either.
+     */
+    @Test
+    public void overrideDoesNotAppendPrivilegesWhenRecordIsRejectedByValidation() throws Throwable {
+        givenACollidingRecordWithOverridePolicy();
+        params.setIfRecordExistAppendPrivileges(true);
+        givenARetrievableMef();
+        params.setValidate(HarvestValidationEnum.XSDVALIDATION);
+        when(context.getBean(SchemaManager.class)).thenReturn(mock(SchemaManager.class));
+        doThrow(new Exception("invalid")).when(dataMan).validate(any(), any(Element.class));
+
+        aligner.align(remoteRecords(), new ArrayList<>());
+
+        assertEquals(1, result().doesNotValidate);
+        assertEquals("Privileges must not change on a record that was not overridden",
+            0, result().privilegesAppendedOnExistingRecord);
+    }
+
+    @Test
+    public void overrideDoesNotAppendPrivilegesWhenRecordCannotBeRetrieved() throws Throwable {
+        givenACollidingRecordWithOverridePolicy();
+        params.setIfRecordExistAppendPrivileges(true);
+        mefFile = null;
+
+        aligner.align(remoteRecords(), new ArrayList<>());
+
+        assertEquals(1, result().unretrievable);
+        assertEquals("Privileges must not change on a record that was not overridden",
+            0, result().privilegesAppendedOnExistingRecord);
     }
 
     private void givenACollidingRecordWithOverridePolicy() throws Exception {
