@@ -35,6 +35,7 @@ import static org.mockito.Mockito.when;
 import java.lang.reflect.Field;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import jeeves.server.context.ServiceContext;
@@ -47,13 +48,17 @@ import org.fao.geonet.csw.common.requests.GetRecordByIdRequest;
 import org.fao.geonet.domain.Metadata;
 import org.fao.geonet.kernel.DataManager;
 import org.fao.geonet.kernel.HarvestValidationEnum;
+import org.fao.geonet.kernel.SchemaManager;
 import org.fao.geonet.kernel.datamanager.IMetadataIndexer;
 import org.fao.geonet.kernel.datamanager.IMetadataManager;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
+import org.fao.geonet.kernel.harvest.harvester.AbstractParams;
+import org.fao.geonet.kernel.harvest.harvester.HarvestResult;
 import org.fao.geonet.kernel.harvest.harvester.RecordInfo;
 import org.fao.geonet.kernel.search.EsSearchManager;
 import org.fao.geonet.kernel.search.IndexingMode;
 import org.fao.geonet.kernel.setting.SettingManager;
+import org.fao.geonet.repository.GroupRepository;
 import org.fao.geonet.repository.MetadataCategoryRepository;
 import org.fao.geonet.repository.OperationAllowedRepository;
 import org.fao.geonet.utils.GeonetHttpRequestFactory;
@@ -64,7 +69,8 @@ import org.junit.Test;
 
 /**
  * Regression tests for the NullPointerException fixed in {@link Aligner#updatingLocalMetadata}
- * when a {@link RecordInfo} coming from the local catalog has a {@code null} schema (see #9351).
+ * when a {@link RecordInfo} coming from the local catalog has a {@code null} schema (see #9351),
+ * and for privileges handling of the OVERRIDE UUID collision policy.
  */
 public class AlignerTest {
 
@@ -73,6 +79,7 @@ public class AlignerTest {
     private ServiceContext context;
     private DataManager dataMan;
     private IMetadataManager metadataManager;
+    private IMetadataUtils metadataUtils;
     private GetRecordByIdRequest request;
     private CswParams params;
     private Aligner aligner;
@@ -85,10 +92,11 @@ public class AlignerTest {
 
         dataMan = mock(DataManager.class);
         metadataManager = mock(IMetadataManager.class);
+        metadataUtils = mock(IMetadataUtils.class);
 
         // Beans looked up on the GeonetContext by the Aligner constructor.
         when(geonetContext.getBean(DataManager.class)).thenReturn(dataMan);
-        when(geonetContext.getBean(IMetadataUtils.class)).thenReturn(mock(IMetadataUtils.class));
+        when(geonetContext.getBean(IMetadataUtils.class)).thenReturn(metadataUtils);
         when(geonetContext.getBean(IMetadataManager.class)).thenReturn(metadataManager);
         when(geonetContext.getBean(IMetadataIndexer.class)).thenReturn(mock(IMetadataIndexer.class));
         when(geonetContext.getBean(EsSearchManager.class)).thenReturn(mock(EsSearchManager.class));
@@ -108,6 +116,10 @@ public class AlignerTest {
         when(metadataCategoryRepository.findAll()).thenReturn(new ArrayList<>());
         when(context.getBean(MetadataCategoryRepository.class)).thenReturn(metadataCategoryRepository);
         when(context.getLanguage()).thenReturn("eng");
+
+        // Beans looked up by align() to build the category, group and UUID mappers.
+        when(context.getBean(IMetadataUtils.class)).thenReturn(metadataUtils);
+        when(context.getBean(GroupRepository.class)).thenReturn(mock(GroupRepository.class));
 
         // A CSW server exposing a GetRecordById GET endpoint.
         CswServer server = mock(CswServer.class);
@@ -174,6 +186,53 @@ public class AlignerTest {
         assertTrue(updated);
         assertNull("Schema already matches, setSchemaId() should not have been called",
             metadata.getDataInfo().getSchemaId());
+    }
+
+    @Test
+    public void overrideAppendsPrivilegesWhenRecordIsOverridden() throws Exception {
+        stubRetrievedRecord();
+        givenOverrideCollisionWithAppendPrivileges();
+
+        HarvestResult result = aligner.align(
+            Collections.singletonList(new RecordInfo("uuid-1", "2020-01-01T00:00:00")), new ArrayList<>());
+
+        assertEquals(1, result.updatedMetadata);
+        assertEquals(1, result.privilegesAppendedOnExistingRecord);
+    }
+
+    /**
+     * With the OVERRIDE collision policy, a record from another source that is rejected by validation is
+     * not overridden, so its privileges must not be changed either.
+     */
+    @Test
+    public void overrideDoesNotAppendPrivilegesWhenRecordIsRejectedByValidation() throws Exception {
+        stubRetrievedRecord();
+        givenOverrideCollisionWithAppendPrivileges();
+        params.setValidate(HarvestValidationEnum.XSDVALIDATION);
+        SchemaManager schemaManager = mock(SchemaManager.class);
+        when(schemaManager.autodetectSchema(any())).thenThrow(new IllegalStateException("invalid metadata"));
+        when(context.getBean(SchemaManager.class)).thenReturn(schemaManager);
+
+        HarvestResult result = aligner.align(
+            Collections.singletonList(new RecordInfo("uuid-1", "2020-01-01T00:00:00")), new ArrayList<>());
+
+        assertEquals(1, result.doesNotValidate);
+        assertEquals(0, result.updatedMetadata);
+        assertEquals("Privileges must not change on a record that was not overridden",
+            0, result.privilegesAppendedOnExistingRecord);
+    }
+
+    /**
+     * Record "uuid-1" exists with id 1 but belongs to another source (the UUID mapper built by align() is
+     * empty); the collision policy is OVERRIDE with "append privileges" enabled.
+     */
+    private void givenOverrideCollisionWithAppendPrivileges() throws Exception {
+        params.setOverrideUuid(AbstractParams.OverrideUuid.OVERRIDE);
+        params.setIfRecordExistAppendPrivileges(true);
+        when(metadataUtils.getMetadataId("uuid-1")).thenReturn("1");
+        Metadata existing = new Metadata();
+        existing.setId(1);
+        when(metadataUtils.findOneByUuid("uuid-1")).thenReturn(existing);
     }
 
     private static void setField(Object target, String name, Object value) throws Exception {
