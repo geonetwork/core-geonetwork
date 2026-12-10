@@ -1731,6 +1731,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#sample-configuration-for-stac" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sample configuration for STAC
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sample-configuration-for-ogc-api-processes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sample configuration for OGC API Processes
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2431,6 +2453,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#sample-configuration-for-stac" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sample configuration for STAC
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sample-configuration-for-ogc-api-processes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sample configuration for OGC API Processes
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2501,24 +2545,27 @@
 </li>
 <li><em>Element to loop on</em>: Property/element containing a list of the record entries. (Indicated as an absolute path from the document root.) eg. <code>/datasets</code></li>
 <li><em>Element for the UUID of each record</em> : Property containing the record id. eg. <code>/datasetid</code></li>
-<li><em>Pagination parameters</em>: (optional)<ul>
+<li><em>JSON path or XPath pointing to element containing URL pointing to the documents to harvest</em> : (optional) Crawler mode. The harvester collects every URL found at this path in the response, then harvests each of those documents instead of the response itself. eg. <code>$.processes[*].links[?(@.rel=='self')].href</code> for an OGC API Processes list. The mode of this path is always auto-detected; the <em>Path mode</em> setting does not apply to it. Only URLs on the same host (scheme, host and port) as the harvester URL are harvested; others are skipped and reported as harvesting errors.</li>
+<li><em>Pagination parameters</em>: (optional) Not used in crawler mode.<ul>
 <li><em>Element for the number of records to collect</em>: Property indicating the total count of record entries. (Indicated as an absolute path from the document root.) eg. <code>/nhits</code></li>
 <li><em>From URL parameter</em>: Property indicating the first record item on the current "page" eg. <code>start</code></li>
 <li><em>Size URL parameter</em>: Property indicating the number of records contained in the current "page" eg. <code>rows</code></li>
 </ul>
 </li>
+<li><em>Path mode</em> : Auto will detect the path mode (JSONPath, JSONPointer or XPath) based on the path provided. You can also force a specific mode if needed.</li>
 </ul>
+<p><img alt="Path mode" src="../../../../user-guide/harvesting/img/harvesting-simpleurl-pathmode.png" /></p>
 </li>
 <li>
 <p><strong>Configure response processing for Simple URL</strong></p>
 <ul>
-<li><em>XSL transformation to apply</em>: Name of the conversion schema to use, which must be available as XSL on the GeoNetwork instance. eg. <code>OPENDATASOFT-to-ISO19115-3-2018</code>
-    !!! note<div class="language-text highlight"><pre><span></span><code>GN looks for schemas by name in &lt;https://github.com/geonetwork/core-geonetwork/tree/4.0.x/web/src/main/webapp/xsl/conversion/import&gt;. These schemas might internally include schemas from other locations like &lt;https://github.com/geonetwork/core-geonetwork/tree/4.0.x/schemas/iso19115-3.2018/src/main/plugin/iso19115-3.2018/convert&gt;. To indicate the `fromJsonOpenDataSoft` schema for example, from the latter location directly in the admin UI the following syntax can be used: `schema:iso19115-3.2018:convert/fromJsonOpenDataSoft`.
-- *Batch edits*: (Optional) Allows updating harvested records using XPath syntax. It can be used to add, replace, or delete elements.
-- *Category*: (Optional) A GeoNetwork category to assign to each metadata record.
-- *Validate records before import*: Defines the criteria to reject metadata that is invalid according to XML structure (XSD) and validation rules (schematron).
-</code></pre></div>
+<li><em>XSL transformation to apply</em>: Name of the conversion schema to use, which must be available as XSL on the GeoNetwork instance.</li>
+</ul>
+<p><img alt="XSL conversions" src="../../../../user-guide/harvesting/img/xsl-conversions.png" /></p>
 <ul>
+<li><em>Batch edits</em>: (Optional) Allows updating harvested records using XPath syntax. It can be used to add, replace, or delete elements.</li>
+<li><em>Category</em>: (Optional) A GeoNetwork category to assign to each metadata record.</li>
+<li><em>Validate records before import</em>: Defines the criteria to reject metadata that is invalid according to XML structure (XSD) and validation rules (schematron).<ul>
 <li>Accept all metadata without validation.</li>
 <li>Accept metadata that are XSD valid.</li>
 <li>Accept metadata that are XSD and schematron valid.</li>
@@ -2545,7 +2592,7 @@ If Basic Auth is also set, both forms of authentication will be sent.</p>
 <li><em>Element for the UUID of each record</em> : <code>/datasetid</code></li>
 <li><em>From URL parameter</em> : <code>start</code></li>
 <li><em>Size URL parameter</em> : <code>rows</code></li>
-<li><em>XSL transformation to apply</em> : <code>OPENDATASOFT-to-ISO19115-3-2018</code></li>
+<li><em>XSL transformation to apply</em> : <code>schema:iso19115-3.2018:convert/fromJsonOpenDataSoft</code></li>
 </ul>
 <h3 id="sample-configuration-for-opendatasoft-v2">Sample configuration for opendatasoft v2</h3>
 <ul>
@@ -2554,7 +2601,7 @@ If Basic Auth is also set, both forms of authentication will be sent.</p>
 <li><em>Element for the UUID of each record</em> : <code>/dataset/datasetid</code></li>
 <li><em>From URL parameter</em> : <code>start</code></li>
 <li><em>Size URL parameter</em> : <code>rows</code></li>
-<li><em>XSL transformation to apply</em> : <code>OPENDATASOFT-to-ISO19115-3-2018</code></li>
+<li><em>XSL transformation to apply</em> : <code>schema:iso19115-3.2018:convert/fromJsonOpenDataSoft</code></li>
 </ul>
 <h3 id="sample-configuration-for-esri">Sample configuration for ESRI</h3>
 <ul>
@@ -2563,7 +2610,7 @@ If Basic Auth is also set, both forms of authentication will be sent.</p>
 <li><em>Element for the UUID of each record</em> : <code>/landingPage</code></li>
 <li><em>From URL parameter</em> : <code>start</code></li>
 <li><em>Size URL parameter</em> : <code>rows</code></li>
-<li><em>XSL transformation to apply</em> : <code>ESRIDCAT-to-ISO19115-3-2018</code></li>
+<li><em>XSL transformation to apply</em> : <code>schema:iso19115-3.2018:convert/fromJsonLdEsri</code></li>
 </ul>
 <h3 id="sample-configuration-for-dkan">Sample configuration for DKAN</h3>
 <ul>
@@ -2572,7 +2619,23 @@ If Basic Auth is also set, both forms of authentication will be sent.</p>
 <li><em>Element for the UUID of each record</em> : <code>/id</code></li>
 <li><em>From URL parameter</em> : <code>start</code></li>
 <li><em>Size URL parameter</em> : <code>rows</code></li>
-<li><em>XSL transformation to apply</em> : <code>DKAN-to-ISO19115-3-2018</code></li>
+<li><em>XSL transformation to apply</em> : <code>schema:iso19115-3.2018:convert/fromJsonDkan</code></li>
+</ul>
+<h3 id="sample-configuration-for-stac">Sample configuration for STAC</h3>
+<ul>
+<li><em>Element to loop on</em> - <code>/collections</code></li>
+<li><em>Element for the UUID of each record</em> : <code>/id</code></li>
+<li><em>From URL parameter</em> : <code>page</code></li>
+<li><em>Size URL parameter</em> : <code>from</code></li>
+<li><em>XSL transformation to apply</em> : <code>schema:iso19115-3.2018:convert/stac-to-iso19115-3</code></li>
+</ul>
+<h3 id="sample-configuration-for-ogc-api-processes">Sample configuration for OGC API Processes</h3>
+<ul>
+<li><em>URL</em> - URL of the OGC API Processes endpoint, e.g., <code>https://demo.pygeoapi.io/master/collections</code></li>
+<li><em>Element to loop on</em> - <code>$.processes[*].links[?(@.rel=='self')].href</code></li>
+<li><em>Element to loop on</em> - <code>$</code></li>
+<li><em>Element for the UUID of each record</em> : <code>$.id</code></li>
+<li><em>XSL transformation to apply</em> : <code>schema:iso19115-3.2018:convert/fromOGCAPIProcesses</code></li>
 </ul>
 
 
