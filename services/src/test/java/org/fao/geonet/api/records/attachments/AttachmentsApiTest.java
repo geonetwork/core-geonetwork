@@ -24,6 +24,7 @@
 package org.fao.geonet.api.records.attachments;
 
 import jeeves.server.context.ServiceContext;
+import org.apache.commons.codec.digest.DigestUtils;
 import org.fao.geonet.domain.MetadataResourceVisibility;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
 import org.fao.geonet.kernel.mef.MEFLibIntegrationTest;
@@ -129,6 +130,11 @@ public class AttachmentsApiTest extends AbstractServiceIntegrationTest {
             .andExpect(status().isNotModified())
             .andExpect(content().bytes(new byte[0]));
         mockMvc.perform(get(url).session(session).param("size", "50").header(HttpHeaders.IF_MODIFIED_SINCE, lastModified))
+            .andExpect(status().isNotModified());
+
+        // ETag cached before this change (strong, same formula) still matches
+        String oldETag = "\"" + DigestUtils.md5Hex(originalETag + 50) + "\"";
+        mockMvc.perform(get(url).session(session).param("size", "50").header(HttpHeaders.IF_NONE_MATCH, oldETag))
             .andExpect(status().isNotModified());
 
         // The ETag of one size must not validate another size.

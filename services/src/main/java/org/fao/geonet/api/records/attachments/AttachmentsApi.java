@@ -306,11 +306,8 @@ public class AttachmentsApi {
                 "Image can only be resized from %d to %d. You requested %d.",
                 MIN_IMAGE_SIZE, MAX_IMAGE_SIZE, size));
         }
-        // A resized image is a different representation of the file, so it gets its own ETag.
-        // It must be known before checking the conditional headers, otherwise a browser
-        // revalidating a resized image never matches, so the image is resized and sent
-        // again instead of a 304. The ETag is weak because the PNG is generated on each
-        // request and its bytes are not guaranteed to be identical.
+        // Resized images have their own ETag, computed before the conditional check so revalidation can return 304.
+        // Weak: the PNG is regenerated per request and its bytes may differ.
         String eTag = resizeImage ? "W/\"" + DigestUtils.md5Hex(fileETag + size) + "\"" : fileETag;
 
         // Set common headers
