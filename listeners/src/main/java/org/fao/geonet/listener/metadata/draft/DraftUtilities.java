@@ -187,7 +187,7 @@ public class DraftUtilities {
 
             // --- remove metadata
             xmlSerializer.delete(String.valueOf(id), ServiceContext.get());
-            searchManager.deleteByUuid(draft.getUuid(), DirectDeletionSubmitter.INSTANCE);
+            searchManager.deleteByQuery(String.format("+id:%s", draft.getId()), DirectDeletionSubmitter.INSTANCE);
         } catch (Exception e) {
             Log.error(Geonet.DATA_MANAGER, "Couldn't cleanup draft " + draft, e);
         }
