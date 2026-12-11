@@ -3037,25 +3037,36 @@
    *
    * @description
    * Convert the element href attribute
-   * from /srv/api/records/... to a link
+   * from /{node}/api/records/... to a link
    * for the JS apps. This is usefull if
    * a formatter is loaded into the JS app
    * in order to have links to record to
    * open in current app.
+   *
+   * Links to the default node (srv) and to the
+   * current portal (as detected by nodeDetector)
+   * are converted.
    */
   module.directive("gnApiLink", [
-    "$compile",
-    function ($compile) {
+    "gnConfig",
+    function (gnConfig) {
+      var escapeRegExp = function (s) {
+        return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      };
       return {
         restrict: "A",
         link: function (scope, element, attrs) {
-          var href = $(element).attr("href"),
-            apiPath = "/srv/api/records/";
-          if (href.indexOf(apiPath) != -1) {
-            $(element).attr(
-              "href",
-              href.replace(/.*\/srv\/api\/records\//, "#/metadata/")
-            );
+          var href = $(element).attr("href") || "",
+            env = gnConfig.env || {},
+            nodes = [env.defaultNode || "srv"];
+          if (env.node && nodes.indexOf(env.node) === -1) {
+            nodes.push(env.node);
+          }
+          var apiPathRegExp = new RegExp(
+            ".*/(" + nodes.map(escapeRegExp).join("|") + ")/api/records/"
+          );
+          if (apiPathRegExp.test(href)) {
+            $(element).attr("href", href.replace(apiPathRegExp, "#/metadata/"));
           }
         }
       };
