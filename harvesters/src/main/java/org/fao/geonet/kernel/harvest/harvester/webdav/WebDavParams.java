@@ -1,5 +1,5 @@
 //=============================================================================
-//===	Copyright (C) 2001-2024 Food and Agriculture Organization of the
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===	and United Nations Environment Programme (UNEP)
 //===
@@ -106,6 +106,7 @@ public class WebDavParams extends AbstractParams {
         copy.xslfilter = xslfilter;
 
         copy.setValidate(getValidate());
+        copy.setSaveValidationStatus(isSaveValidationStatus());
         copy.recurse = recurse;
 
         copy.subtype = subtype;

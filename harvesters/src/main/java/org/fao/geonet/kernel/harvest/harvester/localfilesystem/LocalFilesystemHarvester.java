@@ -1,5 +1,5 @@
 //=============================================================================
-//===	Copyright (C) 2001-2009 Food and Agriculture Organization of the
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===	and United Nations Environment Programme (UNEP)
 //===
@@ -37,12 +37,14 @@ import org.fao.geonet.domain.AbstractMetadata;
 import org.fao.geonet.domain.ISODate;
 import org.fao.geonet.domain.Metadata;
 import org.fao.geonet.domain.MetadataType;
+import org.fao.geonet.domain.MetadataValidation;
 import org.fao.geonet.kernel.UpdateDatestamp;
 import org.fao.geonet.kernel.harvest.BaseAligner;
 import org.fao.geonet.kernel.harvest.harvester.AbstractHarvester;
 import org.fao.geonet.kernel.harvest.harvester.CategoryMapper;
 import org.fao.geonet.kernel.harvest.harvester.GroupMapper;
 import org.fao.geonet.kernel.harvest.harvester.HarvestResult;
+import org.fao.geonet.kernel.harvest.harvester.HarvesterUtil;
 import org.fao.geonet.kernel.search.IndexingMode;
 import org.fao.geonet.kernel.search.submission.DirectIndexSubmitter;
 import org.fao.geonet.kernel.search.submission.batch.BatchingDeletionSubmitter;
@@ -141,7 +143,10 @@ public class LocalFilesystemHarvester extends AbstractHarvester<HarvestResult, L
         return result;
     }
 
-    void updateMetadata(Element xml, final String id, GroupMapper localGroups, final CategoryMapper localCateg,
+    /**
+     * @return false when the record is rejected by the validation and left unchanged.
+     */
+    boolean updateMetadata(Element xml, final String id, GroupMapper localGroups, final CategoryMapper localCateg,
         String changeDate, BaseAligner<LocalFilesystemParams> aligner,
         boolean force) throws Exception {
 
@@ -153,6 +158,13 @@ public class LocalFilesystemHarvester extends AbstractHarvester<HarvestResult, L
         if (params.isTranslateContent()) {
             String schema = dataMan.getMetadataSchema(id);
             xml = aligner.translateMetadataContent(context, xml, schema);
+        }
+
+        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, xml,
+            dataMan.autodetectSchema(xml, null), params, result);
+        if (validations == null) {
+            log.info("  - Ignoring invalid metadata with id: " + id);
+            return false;
         }
 
         final AbstractMetadata metadata = metadataManager.updateMetadata(context, id, xml, false, false, language, changeDate,
@@ -172,11 +184,17 @@ public class LocalFilesystemHarvester extends AbstractHarvester<HarvestResult, L
         metadata.getCategories().clear();
         aligner.addCategories(metadata, params.getCategories(), localCateg, context, null, true);
 
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+
         metadataManager.flush();
 
         dataMan.indexMetadata(id, DirectIndexSubmitter.INSTANCE);
+        return true;
     }
 
+    /**
+     * @return the id of the new record, or null when the record is rejected by the validation.
+     */
     String addMetadata(Element xml, String uuid, String schema, GroupMapper localGroups, final CategoryMapper localCateg,
                        String createDate, BaseAligner aligner, boolean index) throws Exception {
 
@@ -206,6 +224,12 @@ public class LocalFilesystemHarvester extends AbstractHarvester<HarvestResult, L
             md = aligner.translateMetadataContent(context, md, schema);
         }
 
+        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, md, schema, params, result);
+        if (validations == null) {
+            log.info("  - Ignoring invalid metadata with uuid: " + uuid);
+            return null;
+        }
+
         metadata.getDataInfo().
             setSchemaId(schema).
             setRoot(xml.getQualifiedName()).
@@ -227,6 +251,8 @@ public class LocalFilesystemHarvester extends AbstractHarvester<HarvestResult, L
         String id = String.valueOf(metadata.getId());
 
         aligner.addPrivileges(id, params.getPrivileges(), localGroups, context);
+
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
 
         metadataManager.flush();
 

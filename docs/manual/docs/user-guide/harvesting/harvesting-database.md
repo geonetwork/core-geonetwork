@@ -34,7 +34,11 @@ Providing the following information:
     
 -   **Configure response processing for database**
     -   *Action on UUID collision*: When a harvester finds the same uuid on a record collected by another method (another harvester, importer, dashboard editor,...), should this record be skipped (default), overriden or generate a new UUID?
-    -   *Validate records before import*: If checked, the metadata will be validated after retrieval. If the validation does not pass, the metadata will be skipped. 
+    -   *Validate records before import*: Defines the criteria to reject metadata that is invalid according to XML structure (XSD) and validation rules (schematron). See [Validation of harvested records](index.md#validation-of-harvested-records).
+        -   Accept all metadata.
+        -   Accept metadata that are XSD valid.
+        -   Accept metadata that are XSD and schematron valid.
+    -   *Save the validation status*: Validates every harvested record and stores its validation status, so harvested records can be filtered by validity. Harvests take longer. See [Validation of harvested records](index.md#validation-of-harvested-records).
     -   *XSL filter name to apply*: (Optional) The XSL filter is applied to each metadata record. The filter is a process which depends on the metadata schema (see the `process` folder of the metadata schemas).
 
         It could be composed of parameter which will be sent to XSL transformation using the following syntax: `anonymizer?protocol=MYLOCALNETWORK:FILEPATH&email=gis@organisation.org&thesaurus=MYORGONLYTHEASURUS`

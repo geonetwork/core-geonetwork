@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2001-2016 Food and Agriculture Organization of the
+ * Copyright (C) 2001-2026 Food and Agriculture Organization of the
  * United Nations (FAO-UN), United Nations World Food Programme (WFP)
  * and United Nations Environment Programme (UNEP)
  *
@@ -25,12 +25,20 @@ package org.fao.geonet.kernel.harvest.harvester;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+
+import jeeves.server.context.ServiceContext;
+import org.apache.commons.lang.StringUtils;
 import org.fao.geonet.ApplicationContextHolder;
 import org.fao.geonet.constants.Geonet;
+import org.fao.geonet.domain.MetadataValidation;
 import org.fao.geonet.domain.Pair;
 import org.fao.geonet.kernel.GeonetworkDataDirectory;
+import org.fao.geonet.kernel.HarvestValidationEnum;
+import org.fao.geonet.kernel.datamanager.IMetadataValidator;
 import org.fao.geonet.kernel.schema.MetadataSchema;
 import org.fao.geonet.utils.Xml;
 import org.jdom.Element;
@@ -45,7 +53,7 @@ public class HarvesterUtil {
 
     public static Pair<String, Map<String, Object>> parseXSLFilter(String filter) {
         String processName = filter;
-        Map<String, Object> processParams = new HashMap<String, Object>();
+        Map<String, Object> processParams = new HashMap<>();
 
         // Parse complex xslfilter process_name?process_param1=value&process_param2=value...
         if (filter.contains("?")) {
@@ -89,5 +97,76 @@ public class HarvesterUtil {
             }
         }
         return md;
+    }
+
+    /**
+     * Validates the final record (after XSL filter, batch edits and translation) before it is stored,
+     * so that each record is validated once. The record is validated when the validation option rejects
+     * records or when the harvester saves the validation status
+     * ({@link AbstractParams#isSaveValidationStatus()}). Without saving, the XSD option runs the XSD check only.
+     *
+     * @return {@code null} when the record is rejected (counted in {@link HarvestResult#doesNotValidate}),
+     * otherwise the validation rows to save with {@link #storeValidationStatus} once the record is stored
+     * (empty when the status is not saved). Accepted invalid records are counted in
+     * {@link HarvestResult#invalidMetadata}.
+     */
+    public static List<MetadataValidation> validateOrRejectMetadata(ServiceContext context, Element md, String schema,
+                                                               AbstractParams params, HarvestResult result) {
+        HarvestValidationEnum validation = params.getValidate() == null
+            ? HarvestValidationEnum.NOVALIDATION : params.getValidate();
+        boolean saveStatus = params.isSaveValidationStatus();
+        if (validation == HarvestValidationEnum.NOVALIDATION && !saveStatus) {
+            return Collections.emptyList();
+        }
+        IMetadataValidator validator = context.getBean(IMetadataValidator.class);
+        if (validation == HarvestValidationEnum.XSDVALIDATION && !saveStatus) {
+            try {
+                Element xml = (Element) md.clone();
+                validator.setNamespacePrefix(xml);
+                validator.validate(schema, xml);
+                return Collections.emptyList();
+            } catch (Exception e) {
+                LOGGER.debug("Record is not XSD valid: {}", e.getMessage());
+                result.doesNotValidate++;
+                return null;
+            }
+        }
+        Integer groupOwner = StringUtils.isNumeric(params.getOwnerIdGroup()) && !params.getOwnerIdGroup().isEmpty()
+            ? Integer.valueOf(params.getOwnerIdGroup()) : null;
+        Pair<List<MetadataValidation>, Boolean> status;
+        try {
+            status = validator.validateExternalMetadataStatus(schema, md, context.getLanguage(), groupOwner);
+        } catch (Exception e) {
+            LOGGER.warn("Could not validate record: {}", e.getMessage());
+            if (validation == HarvestValidationEnum.NOVALIDATION) {
+                return Collections.emptyList();
+            }
+            result.doesNotValidate++;
+            return null;
+        }
+        if (validation.rejects(status.one(), status.two())) {
+            result.doesNotValidate++;
+            return null;
+        }
+        if (!status.two()) {
+            result.invalidMetadata++;
+        }
+        return saveStatus ? status.one() : Collections.emptyList();
+    }
+
+    /**
+     * Replaces the validation status of the stored record with the rows computed by
+     * {@link #validateOrRejectMetadata}. Empty rows remove the previous status, which no longer matches the
+     * stored record. A failure is logged and does not stop the harvest.
+     */
+    public static void storeValidationStatus(ServiceContext context, int metadataId, List<MetadataValidation> validations) {
+        if (validations == null) {
+            return;
+        }
+        try {
+            context.getBean(IMetadataValidator.class).saveValidationStatus(metadataId, validations);
+        } catch (Exception e) {
+            LOGGER.warn("Could not store validation status for record {}: {}", metadataId, e.getMessage());
+        }
     }
 }

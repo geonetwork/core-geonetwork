@@ -31,6 +31,7 @@ var gnHarvesterdatabase = {
             },
             "content":   {
               "validate": "NOVALIDATION",
+              "saveValidationStatus": false,
               "batchEdits" : "",
               "translateContent": false,
               "translateContentLangs": "",
@@ -90,6 +91,7 @@ var gnHarvesterdatabase = {
                 + '  </options>'
                 + '  <content>'
                 + '    <validate>' + h.content.validate + '</validate>'
+                + '    <saveValidationStatus>' + (h.content.saveValidationStatus === true) + '</saveValidationStatus>'
                 + '    <batchEdits><![CDATA[' + (h.content.batchEdits == '' ? '[]' : h.content.batchEdits) + ']]></batchEdits>'
                 + '    <translateContent>' + _.escape(h.content.translateContent) + '</translateContent>'
                 + '    <translateContentLangs>' + _.escape(h.content.translateContentLangs) + '</translateContentLangs>'

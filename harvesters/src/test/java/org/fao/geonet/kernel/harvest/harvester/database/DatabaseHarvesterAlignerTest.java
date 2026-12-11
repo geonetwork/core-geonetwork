@@ -23,10 +23,13 @@
 package org.fao.geonet.kernel.harvest.harvester.database;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
@@ -39,12 +42,13 @@ import org.fao.geonet.Logger;
 import org.fao.geonet.constants.Geonet;
 import org.fao.geonet.domain.Metadata;
 import org.fao.geonet.kernel.DataManager;
+import org.fao.geonet.domain.Metadata;
 import org.fao.geonet.kernel.HarvestValidationEnum;
-import org.fao.geonet.kernel.SchemaManager;
 import org.fao.geonet.kernel.datamanager.IMetadataIndexer;
 import org.fao.geonet.kernel.datamanager.IMetadataManager;
 import org.fao.geonet.kernel.datamanager.IMetadataSchemaUtils;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
+import org.fao.geonet.kernel.datamanager.IMetadataValidator;
 import org.fao.geonet.kernel.harvest.harvester.AbstractParams;
 import org.fao.geonet.kernel.harvest.harvester.HarvestResult;
 import org.fao.geonet.kernel.harvest.harvester.UUIDMapper;
@@ -71,6 +75,7 @@ public class DatabaseHarvesterAlignerTest {
     private IMetadataSchemaUtils metadataSchemaUtils;
     private IMetadataUtils metadataUtils;
     private IMetadataManager metadataManager;
+    private IMetadataValidator metadataValidator;
     private DatabaseHarvesterParams params;
     private DatabaseHarvesterAligner aligner;
 
@@ -80,6 +85,8 @@ public class DatabaseHarvesterAlignerTest {
         metadataSchemaUtils = mock(IMetadataSchemaUtils.class);
         metadataUtils = mock(IMetadataUtils.class);
         metadataManager = mock(IMetadataManager.class);
+        metadataValidator = mock(IMetadataValidator.class);
+        when(context.getBean(IMetadataValidator.class)).thenReturn(metadataValidator);
 
         GeonetContext gc = mock(GeonetContext.class);
         when(context.getHandlerContext(Geonet.CONTEXT_NAME)).thenReturn(gc);
@@ -106,6 +113,8 @@ public class DatabaseHarvesterAlignerTest {
 
         aligner.processMetadata(md);
 
+        // Same for every validation mode: a skipped record never reaches the validation.
+        verify(metadataValidator, never()).validateExternalMetadataStatus(any(), any(), any(), any());
         HarvestResult result = harvestResult();
         assertEquals("A colliding SKIP record must not be validated (see #9432)",
             0, result.doesNotValidate);
@@ -127,6 +136,21 @@ public class DatabaseHarvesterAlignerTest {
             1, result.doesNotValidate);
         assertEquals("A record rejected by validation must not be skipped",
             0, result.uuidSkipped);
+        assertEquals("A rejected record must not be updated", 0, result.updatedMetadata);
+    }
+
+    @Test
+    public void newRecordRejectedByValidationIsNotInserted() throws Exception {
+        givenAValidationThatFailsWhenReached();
+        Element md = givenARecord();
+
+        String id = aligner.processMetadata(md);
+
+        assertNull(id);
+        verify(metadataManager, never()).insertMetadata(any(), any(), any(), any(), anyBoolean(), any(), anyBoolean(), any());
+        HarvestResult result = harvestResult();
+        assertEquals(1, result.doesNotValidate);
+        assertEquals(0, result.addedMetadata);
     }
 
     /**
@@ -161,6 +185,26 @@ public class DatabaseHarvesterAlignerTest {
         assertEquals(1, result.addedMetadata);
     }
 
+    /**
+     * With the RANDOM collision policy, a record rejected by the validation is not inserted, so it must not be
+     * counted as added.
+     */
+    @Test
+    public void collidingRecordWithRandomPolicyRejectedByValidationIsNotCountedAsAdded() throws Exception {
+        params.setOverrideUuid(AbstractParams.OverrideUuid.RANDOM);
+        givenAValidationThatFailsWhenReached();
+        Element md = givenARecord();
+        givenCollisionFromAnotherSource();
+
+        String id = aligner.processMetadata(md);
+
+        assertNull(id);
+        verify(metadataManager, never()).insertMetadata(any(), any(), any(), any(), anyBoolean(), any(), anyBoolean(), any());
+        HarvestResult result = harvestResult();
+        assertEquals(1, result.doesNotValidate);
+        assertEquals(0, result.addedMetadata);
+    }
+
     private Element givenARecord() throws Exception {
         Element md = new Element("root");
         when(metadataSchemaUtils.autodetectSchema(eq(md), any())).thenReturn(DETECTED_SCHEMA);
@@ -171,19 +215,21 @@ public class DatabaseHarvesterAlignerTest {
     private void givenCollisionFromAnotherSource() throws Exception {
         // Record exists in the catalogue (EXISTING_ID) but does not belong to this harvester.
         when(metadataUtils.getMetadataId(UUID)).thenReturn(EXISTING_ID);
+        Metadata existing = new Metadata();
+        existing.setId(Integer.parseInt(EXISTING_ID));
+        existing.getDataInfo().setSchemaId(DETECTED_SCHEMA);
+        when(metadataUtils.findOneByUuid(UUID)).thenReturn(existing);
         setLocalUuids(uuidMapperReturning(UUID, null));
     }
 
     /**
-     * Configures XSD validation backed by a {@link SchemaManager} that always throws, so validation
-     * fails whenever it is actually reached. The tests assert on the resulting counters to prove
-     * whether validation ran.
+     * Configures Schematron validation with a validator that always fails, so a record reaching the
+     * validation is rejected. The tests assert on the resulting counters to prove whether validation ran.
      */
     private void givenAValidationThatFailsWhenReached() {
-        params.setValidate(HarvestValidationEnum.XSDVALIDATION);
-        SchemaManager schemaManager = mock(SchemaManager.class);
-        when(schemaManager.autodetectSchema(any())).thenThrow(new IllegalStateException("invalid metadata"));
-        when(context.getBean(SchemaManager.class)).thenReturn(schemaManager);
+        params.setValidate(HarvestValidationEnum.SCHEMATRONVALIDATION);
+        when(metadataValidator.validateExternalMetadataStatus(any(), any(), any(), any()))
+            .thenThrow(new IllegalStateException("invalid metadata"));
     }
 
     private void setLocalUuids(UUIDMapper mapper) throws Exception {
