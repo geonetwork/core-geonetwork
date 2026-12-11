@@ -59,4 +59,31 @@ var geonetwork = {};
       $locationProvider.hashPrefix("");
     }
   ]);
+
+  // Disable all keyboard shortcuts, including the "?" cheat sheet,
+  // when the hotkeys setting is off.
+  module.config([
+    "$provide",
+    function ($provide) {
+      $provide.decorator("hotkeys", [
+        "$delegate",
+        "gnGlobalSettings",
+        function ($delegate, gnGlobalSettings) {
+          if (gnGlobalSettings.gnCfg.mods.global.hotkeys === false) {
+            var noop = {
+              add: function () {
+                return noop;
+              }
+            };
+            $delegate.del($delegate.cheatSheetHotkey);
+            $delegate.add = angular.noop;
+            $delegate.bindTo = function () {
+              return noop;
+            };
+          }
+          return $delegate;
+        }
+      ]);
+    }
+  ]);
 })();
