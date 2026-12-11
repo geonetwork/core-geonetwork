@@ -1,5 +1,17 @@
-<select class="form-control" data-ng-model="element">
-  <option data-ng-repeat="c in validation " value="{{c}}" data-ng-selected="c == element">
-    {{c | translate}}
-  </option>
-</select>
+<div>
+  <select class="form-control" data-ng-model="element">
+    <option
+      data-ng-repeat="c in validation "
+      value="{{c}}"
+      data-ng-selected="c == element"
+    >
+      {{c | translate}}
+    </option>
+  </select>
+  <div class="checkbox" data-ng-show="hasSaveStatus">
+    <label>
+      <input type="checkbox" data-ng-model="saveStatus" />
+      <span data-translate="">harvesterSaveValidationStatus</span>
+    </label>
+  </div>
+</div>

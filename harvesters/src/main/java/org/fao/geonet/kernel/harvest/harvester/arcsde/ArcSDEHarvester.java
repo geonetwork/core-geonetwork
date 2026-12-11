@@ -32,6 +32,7 @@ import org.fao.geonet.domain.AbstractMetadata;
 import org.fao.geonet.domain.ISODate;
 import org.fao.geonet.domain.Metadata;
 import org.fao.geonet.domain.MetadataType;
+import org.fao.geonet.domain.MetadataValidation;
 import org.fao.geonet.exceptions.NoSchemaMatchesException;
 import org.fao.geonet.kernel.GeonetworkDataDirectory;
 import org.fao.geonet.kernel.UpdateDatestamp;
@@ -40,6 +41,7 @@ import org.fao.geonet.kernel.harvest.harvester.AbstractHarvester;
 import org.fao.geonet.kernel.harvest.harvester.CategoryMapper;
 import org.fao.geonet.kernel.harvest.harvester.GroupMapper;
 import org.fao.geonet.kernel.harvest.harvester.HarvestResult;
+import org.fao.geonet.kernel.harvest.harvester.HarvesterUtil;
 import org.fao.geonet.kernel.search.IndexingMode;
 import org.fao.geonet.kernel.search.submission.DirectIndexSubmitter;
 import org.fao.geonet.kernel.search.submission.batch.BatchingDeletionSubmitter;
@@ -104,6 +106,7 @@ public class ArcSDEHarvester extends AbstractHarvester<HarvestResult, ArcSDEPara
             add(res, "unretrievable", result.unretrievable);
             add(res, "badFormat", result.badFormat);
             add(res, "doesNotValidate", result.doesNotValidate);
+            add(res, "invalidMetadata", result.invalidMetadata);
         }
 
         return res;
@@ -264,16 +267,9 @@ public class ArcSDEHarvester extends AbstractHarvester<HarvestResult, ArcSDEPara
 
                     } else {
 
-                        try {
-                            Integer groupIdVal = null;
-                            if (StringUtils.isNotEmpty(params.getOwnerIdGroup())) {
-                                groupIdVal = Integer.parseInt(params.getOwnerIdGroup());
-                            }
-
-                            params.getValidate().validate(dataMan, context, metadataElement, groupIdVal);
-                        } catch (Exception e) {
+                        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, metadataElement, schema, params, result);
+                        if (validations == null) {
                             log.error("Ignoring invalid metadata with uuid " + uuid);
-                            result.doesNotValidate++;
                             continue;
                         }
 
@@ -284,10 +280,10 @@ public class ArcSDEHarvester extends AbstractHarvester<HarvestResult, ArcSDEPara
                             //
                             String id = dataMan.getMetadataId(uuid);
                             if (id == null) {
-                                id = addMetadata(metadataElement, uuid, schema, localGroups, localCateg, aligner);
+                                id = addMetadata(metadataElement, uuid, schema, localGroups, localCateg, aligner, validations);
                                 result.addedMetadata++;
                             } else {
-                                updateMetadata(metadataElement, id, localGroups, localCateg, aligner);
+                                updateMetadata(metadataElement, id, localGroups, localCateg, aligner, validations);
                                 result.updatedMetadata++;
                             }
                             if (StringUtils.isNotEmpty(thumbnailContent)) {
@@ -328,7 +324,8 @@ public class ArcSDEHarvester extends AbstractHarvester<HarvestResult, ArcSDEPara
         }
     }
 
-    private void updateMetadata(Element xml, String id, GroupMapper localGroups, final CategoryMapper localCateg, BaseAligner<ArcSDEParams> aligner) throws Exception {
+    private void updateMetadata(Element xml, String id, GroupMapper localGroups, final CategoryMapper localCateg, BaseAligner<ArcSDEParams> aligner,
+                                List<MetadataValidation> validations) throws Exception {
         log.info("Updating metadata with id: " + id);
 
         //
@@ -358,6 +355,7 @@ public class ArcSDEHarvester extends AbstractHarvester<HarvestResult, ArcSDEPara
         metadata.getCategories().clear();
         aligner.addCategories(metadata, params.getCategories(), localCateg, context, null, true);
 
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
         metadataManager.flush();
 
         dataMan.indexMetadata(id, DirectIndexSubmitter.INSTANCE);
@@ -367,7 +365,7 @@ public class ArcSDEHarvester extends AbstractHarvester<HarvestResult, ArcSDEPara
      * Inserts a metadata into the database. Lucene index is updated after insertion.
      */
     private String addMetadata(Element xml, String uuid, String schema, GroupMapper localGroups, final CategoryMapper localCateg,
-                               BaseAligner<ArcSDEParams> aligner) throws Exception {
+                               BaseAligner<ArcSDEParams> aligner, List<MetadataValidation> validations) throws Exception {
         log.info("  - Adding metadata with remote uuid: " + uuid);
 
         //
@@ -409,6 +407,8 @@ public class ArcSDEHarvester extends AbstractHarvester<HarvestResult, ArcSDEPara
         String id = String.valueOf(metadata.getId());
 
         aligner.addPrivileges(id, params.getPrivileges(), localGroups, context);
+
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
 
         dataMan.indexMetadata(id, DirectIndexSubmitter.INSTANCE);
 

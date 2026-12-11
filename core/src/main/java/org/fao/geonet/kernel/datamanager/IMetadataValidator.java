@@ -1,5 +1,5 @@
 //=============================================================================
-//===	Copyright (C) 2001-2011 Food and Agriculture Organization of the
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===	and United Nations Environment Programme (UNEP)
 //===
@@ -74,6 +74,26 @@ public interface IMetadataValidator {
      * @param lang     Language from context
      */
     Pair<Element, Boolean> doValidate(AbstractMetadata metadata, String lang) throws Exception;
+
+    /**
+     * Validates a record that is not stored yet (XSD and the schematron rules that apply to the group owner),
+     * without throwing, as it will be stored (it is not inflated for the editor). Used by harvesters to validate a
+     * record once, before it is stored. The URL checker rule set
+     * (schematron-rules-url-check) is not run: it checks every link over HTTP. The validation rows
+     * have no record id: save them with {@link #saveValidationStatus} once the record is stored.
+     *
+     * @return the validation rows, and whether the record is valid (no required validation failed)
+     */
+    Pair<List<MetadataValidation>, Boolean> validateExternalMetadataStatus(String schema, Element xml, String lang,
+                                                                           Integer groupOwner);
+
+    /**
+     * Replaces the internal validation status of a record (INSPIRE validation rows are kept).
+     *
+     * @param metadataId  the record internal identifier, set on each validation row
+     * @param validations the validation rows to store
+     */
+    void saveValidationStatus(int metadataId, List<MetadataValidation> validations);
 
     /**
      * Used by the validate embedded service. The validation report is stored in the session.

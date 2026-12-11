@@ -31,6 +31,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -50,6 +51,7 @@ import org.fao.geonet.domain.MetadataType;
 import org.fao.geonet.kernel.DataManager;
 import org.fao.geonet.kernel.HarvestValidationEnum;
 import org.fao.geonet.kernel.SchemaManager;
+import org.fao.geonet.kernel.datamanager.IMetadataValidator;
 import org.fao.geonet.kernel.datamanager.IMetadataManager;
 import org.fao.geonet.kernel.harvest.harvester.AbstractParams;
 import org.fao.geonet.kernel.harvest.harvester.CategoryMapper;
@@ -71,6 +73,7 @@ public class WebDavHarvesterTest {
     private static final String SCHEMA = "iso19139";
     private static final String UUID = "uuid-1";
 
+    private ServiceContext context;
     private IMetadataManager metadataManager;
     private DataManager dataMan;
     private WebDavParams params;
@@ -80,7 +83,7 @@ public class WebDavHarvesterTest {
 
     @Before
     public void setUp() throws Exception {
-        ServiceContext context = mock(ServiceContext.class);
+        context = mock(ServiceContext.class);
         GeonetContext gc = mock(GeonetContext.class);
         dataMan = mock(DataManager.class);
         metadataManager = mock(IMetadataManager.class);
@@ -205,6 +208,49 @@ public class WebDavHarvesterTest {
         verify(waf).getMetadata(any());
         assertEquals(0, result().updatedMetadata);
         assertEquals(1, result().unchangedMetadata);
+    }
+
+    /**
+     * Under the RANDOM policy the record gets a random UUID; when it is then rejected, it must be
+     * counted as doesNotValidate only, not as added.
+     */
+    @Test
+    public void rejectedRecordWithRandomUuidIsNotCountedAsAdded() throws Exception {
+        params.setOverrideUuid(AbstractParams.OverrideUuid.RANDOM);
+        when(rf.getMetadata(any())).thenReturn(md);
+        givenAValidationThatFails();
+
+        HarvestResult result = addMetadata();
+
+        assertEquals(1, result.doesNotValidate);
+        assertEquals("A rejected record must not be counted as added", 0, result.addedMetadata);
+        verify(metadataManager, never()).insertMetadata(any(), any(), any(), any(), anyBoolean(), any(), anyBoolean(), any());
+    }
+
+    /**
+     * Under the OVERRIDE policy the existing record is updated; when the remote record is rejected,
+     * the existing record is left unchanged and the record is not counted as updated.
+     */
+    @Test
+    public void rejectedRecordWithOverridePolicyIsNotUpdated() throws Exception {
+        params.setOverrideUuid(AbstractParams.OverrideUuid.OVERRIDE);
+        when(rf.getMetadata(any())).thenReturn(md);
+        givenAValidationThatFails();
+
+        HarvestResult result = addMetadata();
+
+        assertEquals(1, result.doesNotValidate);
+        assertEquals("A rejected record must not be counted as updated", 0, result.updatedMetadata);
+        verify(metadataManager, never()).updateMetadata(any(), any(), any(), anyBoolean(), anyBoolean(), any(), any(),
+            anyBoolean(), any());
+    }
+
+    private void givenAValidationThatFails() {
+        params.setValidate(HarvestValidationEnum.SCHEMATRONVALIDATION);
+        IMetadataValidator validator = mock(IMetadataValidator.class);
+        when(validator.validateExternalMetadataStatus(any(), any(), any(), any()))
+            .thenThrow(new IllegalStateException("invalid metadata"));
+        when(context.getBean(IMetadataValidator.class)).thenReturn(validator);
     }
 
     private void givenUpdatableRecord() throws Exception {

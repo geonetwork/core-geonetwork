@@ -44,6 +44,7 @@ import org.fao.geonet.domain.AbstractMetadata;
 import org.fao.geonet.domain.ISODate;
 import org.fao.geonet.domain.Metadata;
 import org.fao.geonet.domain.MetadataType;
+import org.fao.geonet.domain.MetadataValidation;
 import org.fao.geonet.domain.Pair;
 import org.fao.geonet.exceptions.OperationAbortedEx;
 import org.fao.geonet.kernel.DataManager;
@@ -397,6 +398,12 @@ class Harvester extends BaseAligner<OaiPmhParams> implements IHarvester<HarvestR
             md = translateMetadataContent(context, md, schema);
         }
 
+        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, md, schema, params, result);
+        if (validations == null) {
+            log.info("Skipping metadata that does not validate. Remote id : " + ri.id);
+            return;
+        }
+
         //
         // insert metadata
         //
@@ -432,6 +439,8 @@ class Harvester extends BaseAligner<OaiPmhParams> implements IHarvester<HarvestR
         String id = String.valueOf(metadata.getId());
 
         addPrivileges(id, params.getPrivileges(), localGroups, context);
+
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
 
         metadataManager.flush();
 
@@ -469,20 +478,8 @@ class Harvester extends BaseAligner<OaiPmhParams> implements IHarvester<HarvestR
                 log.warning("Skipping metadata with unknown schema. Remote id : " + ri.id);
                 result.unknownSchema++;
             } else {
-
-                try {
-                    Integer groupIdVal = null;
-                    if (StringUtils.isNotEmpty(params.getOwnerIdGroup())) {
-                        groupIdVal = getGroupOwner();
-                    }
-
-                    params.getValidate().validate(dataMan, context, md, groupIdVal);
-                    return (Element) md.detach();
-                } catch (Exception e) {
-                    log.info("Skipping metadata that does not validate. Remote id : " + ri.id);
-                    result.doesNotValidate++;
-                }
-        }
+                return (Element) md.detach();
+            }
     }
 
     catch(JDOMException e) {
@@ -573,6 +570,12 @@ class Harvester extends BaseAligner<OaiPmhParams> implements IHarvester<HarvestR
                 md = translateMetadataContent(context, md, schema);
             }
 
+            List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, md, schema, params, result);
+            if (validations == null) {
+                log.info("Skipping metadata that does not validate. Remote id : " + ri.id);
+                return;
+            }
+
             //
             // update metadata
             //
@@ -610,6 +613,8 @@ class Harvester extends BaseAligner<OaiPmhParams> implements IHarvester<HarvestR
 
             metadata.getCategories().clear();
             addCategories(metadata, params.getCategories(), localCateg, context, null, true);
+
+            HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
 
             metadataManager.flush();
             metadataIndexer.indexMetadata(id, batchingIndexSubmitter, IndexingMode.full);

@@ -27,10 +27,12 @@ import static org.fao.geonet.kernel.setting.Settings.SYSTEM_METADATA_VALIDATION_
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.commons.lang.StringUtils;
 import org.fao.geonet.constants.Edit;
@@ -539,14 +541,65 @@ public class BaseMetadataValidator implements org.fao.geonet.kernel.datamanager.
     }
 
     /**
+     * Rule sets not run by {@link #validateExternalMetadataStatus}: the URL checker checks every link over HTTP,
+     * one at a time, which makes harvests many times slower. The link analysis checks the links of harvested records.
+     */
+    private static final Set<String> RULES_SKIPPED_FOR_EXTERNAL_STATUS = Collections.singleton("schematron-rules-url-check");
+
+    @Override
+    public Pair<List<MetadataValidation>, Boolean> validateExternalMetadataStatus(String schema, Element xml, String lang,
+                                                                                  Integer groupOwner) {
+        List<MetadataValidation> validations = new ArrayList<>();
+        Element md = (Element) xml.clone();
+        setNamespacePrefix(md);
+
+        // The record is validated as it will be stored, without the inflate step made for the editor:
+        // it can add elements that are not XSD valid (e.g. an empty gco:Boolean in an iso19139 gmd:pass).
+        Element xsdErrors = getXSDXmlReport(schema, md, false);
+        int xsdErrorCount = xsdErrors == null ? 0 : xsdErrors.getContent().size();
+        validations.add(new MetadataValidation().setId(new MetadataValidationId(-1, "xsd"))
+            .setStatus(xsdErrorCount > 0 ? MetadataValidationStatus.INVALID : MetadataValidationStatus.VALID)
+            .setRequired(true).setNumTests(Math.max(xsdErrorCount, 1)).setNumFailures(xsdErrorCount));
+
+        boolean schematronRan;
+        try {
+            metadataManager.getEditLib().enumerateTree(md);
+            Element report = schematronValidatorExternalMd.applyCustomSchematronRules(schema, md, lang, validations, groupOwner,
+                RULES_SKIPPED_FOR_EXTERNAL_STATUS);
+            schematronRan = report.getChild("schematronVerificationError", Edit.NAMESPACE) == null;
+        } catch (Exception e) {
+            LOGGER.error("Could not run schematron validation on external metadata, exception", e);
+            schematronRan = false;
+        } finally {
+            metadataManager.getEditLib().removeEditingInfo(md);
+        }
+
+        return Pair.read(validations, isValid(schematronRan, validations));
+    }
+
+    /**
+     * A record is valid when the schematrons could be run and no required validation failed or could not be
+     * calculated (a required rule set whose XSL throws is stored as NEVER_CALCULATED; it rejects the record, as
+     * {@link #validateExternalMetadata} does).
+     */
+    private static boolean isValid(boolean schematronRan, List<MetadataValidation> validations) {
+        return schematronRan && validations.stream()
+            .noneMatch(v -> v.isRequired()
+                && (v.getStatus() == MetadataValidationStatus.INVALID
+                    || v.getStatus() == MetadataValidationStatus.NEVER_CALCULATED));
+    }
+
+    /**
      * Saves validation status information into the database for the current record.
      *
-     * @param id          the metadata record internal identifier
+     * @param id          the metadata record internal identifier, set on each validation row
      * @param validations the validation reports for each type of validation and schematron validation
      */
+    @Override
     @Transactional
-    void saveValidationStatus(int id, List<MetadataValidation> validations) {
+    public void saveValidationStatus(int id, List<MetadataValidation> validations) {
         try {
+            validations.forEach(v -> v.getId().setMetadataId(id));
             validationRepository.deleteAllInternalValidationById_MetadataId(id);
             validationRepository.saveAll(validations);
         } catch (Exception e) {

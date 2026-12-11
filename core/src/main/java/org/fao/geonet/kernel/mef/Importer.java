@@ -67,6 +67,7 @@ import java.util.*;
 import static org.fao.geonet.domain.Localized.translationXmlToLangMap;
 
 public class Importer {
+    private static final String RECORD_EXISTS = "Record already exists. Change the import mode to overwrite or generating a new UUID.";
     /**
      * Private constructor to avoid instantiate the class.
      */
@@ -90,6 +91,18 @@ public class Importer {
             validate, assign, context, mefFile);
     }
 
+    /**
+     * Validates a record before it is stored, after the XSL transformation.
+     */
+    @FunctionalInterface
+    public interface RecordValidator {
+        /**
+         * @return the validation rows to save once the record is stored
+         * @throws Exception to reject the record: the import of the file stops
+         */
+        List<MetadataValidation> validate(String schema, Element metadata) throws Exception;
+    }
+
     public static List<String> doImport(String fileType, final MEFLib.UuidAction uuidAction, final String style, final String source,
                                         final MetadataType isTemplateParam, final String[] category, final String groupId, final boolean validate, final boolean assign,
                                         final ServiceContext context, final Path mefFile) throws Exception {
@@ -104,6 +117,20 @@ public class Importer {
     public static List<String> doImport(String fileType, final MEFLib.UuidAction uuidAction, final String style, final String source,
                                         final MetadataType isTemplateParam, final String[] category, final String groupId, final boolean validate, final boolean assign,
                                         final ServiceContext context, final Path mefFile, final List<String> importedIds) throws Exception {
+        return doImport(fileType, uuidAction, style, source, isTemplateParam, category, groupId, validate, assign, context, mefFile,
+            importedIds, null);
+    }
+
+    /**
+     * Same as above, with a record validator.
+     *
+     * @param recordValidator if not null, validates each record instead of {@code validate}, and its rows are saved
+     *                        once the record is stored
+     */
+    public static List<String> doImport(String fileType, final MEFLib.UuidAction uuidAction, final String style, final String source,
+                                        final MetadataType isTemplateParam, final String[] category, final String groupId, final boolean validate, final boolean assign,
+                                        final ServiceContext context, final Path mefFile, final List<String> importedIds,
+                                        final RecordValidator recordValidator) throws Exception {
         ApplicationContext applicationContext = ApplicationContextHolder.get();
         final IMetadataSchemaUtils metadataSchemaUtils = applicationContext.getBean(IMetadataSchemaUtils.class);
         final IMetadataUtils metadataUtils = applicationContext.getBean(IMetadataUtils.class);
@@ -369,7 +396,15 @@ public class Importer {
                     }
                 }
 
-                if (validate) {
+                // Harvesters: a record that cannot be imported because it exists is not validated (#9432).
+                if (recordValidator != null && uuidAction == MEFLib.UuidAction.NOTHING && StringUtils.isNotBlank(uuid) && metadataUtils.existsMetadataUuid(uuid)) {
+                    throw new UnAuthorizedException(RECORD_EXISTS, null);
+                }
+
+                final List<MetadataValidation> validationRows =
+                    recordValidator == null ? null : recordValidator.validate(schema, metadata);
+
+                if (validate && recordValidator == null) {
                     Integer groupIdVal = null;
                     if (org.apache.commons.lang.StringUtils.isNotEmpty(groupId)) {
                         groupIdVal = Integer.parseInt(groupId);
@@ -381,7 +416,7 @@ public class Importer {
 
                 try {
                     importRecord(uuid, uuidAction, md, schema, index, source, sourceName, sourceTranslations, context, metadataIdMap,
-                        createDate, changeDate, groupId, isTemplate[0]);
+                        createDate, changeDate, groupId, isTemplate[0], recordValidator == null);
                 } catch (Exception e) {
                     throw new Exception("Failed to import metadata with uuid '" + uuid + "'. " + e.getLocalizedMessage(), e);
                 }
@@ -459,7 +494,9 @@ public class Importer {
                     }
                 });
 
-                if (validate) {
+                if (validationRows != null) {
+                    metadataValidator.saveValidationStatus(iMetadataId, validationRows);
+                } else if (validate) {
                     AbstractMetadata md = metadataUtils.findOne(iMetadataId);
 
                     if (md != null) {
@@ -520,9 +557,69 @@ public class Importer {
         }
     }
 
+    /**
+     * Imports one record: inserts it, or for an existing UUID applies the {@code uuidAction}. An overwritten
+     * record that has a validation status is validated again.
+     *
+     * @param uuid               the record UUID; when blank, or with {@link MEFLib.UuidAction#GENERATEUUID}, a new
+     *                           UUID is generated and set in the record
+     * @param uuidAction         what to do when a record with this UUID exists: fail
+     *                           ({@link MEFLib.UuidAction#NOTHING}), update it ({@link MEFLib.UuidAction#OVERWRITE}),
+     *                           delete and insert it again ({@link MEFLib.UuidAction#REMOVE_AND_REPLACE}) or import it
+     *                           with a new UUID ({@link MEFLib.UuidAction#GENERATEUUID})
+     * @param md                 the records of the file; the one at {@code index} is imported (and replaced in the
+     *                           list when its UUID changes)
+     * @param schema             the schema identifier of the record
+     * @param index              the position of the record in {@code md}, and of its id in {@code id}
+     * @param source             the source (site) uuid of the record; required unless a new UUID is generated
+     * @param sourceName         the source name, used to register an unknown source
+     * @param sourceTranslations the translations of the source name, used to register an unknown source
+     * @param context            the service context; its user must be able to edit an existing record
+     * @param id                 receives the internal id of the imported record at {@code index}
+     * @param createDate         the creation date of a new record, or null for now
+     * @param changeDate         the change date of a new record, or null for now
+     * @param groupId            the group owner of a new record
+     * @param isTemplate         the record type (metadata, template, sub-template...)
+     * @throws UnAuthorizedException when the record exists and cannot be imported with this {@code uuidAction}
+     *                               or the user cannot edit it
+     */
     public static void importRecord(String uuid, MEFLib.UuidAction uuidAction, List<Element> md, String schema, int index, String source,
                                     String sourceName, Map<String, String> sourceTranslations, ServiceContext context, List<String> id, String createDate,
                                     String changeDate, String groupId, MetadataType isTemplate) throws Exception {
+        importRecord(uuid, uuidAction, md, schema, index, source, sourceName, sourceTranslations, context, id, createDate,
+            changeDate, groupId, isTemplate, true);
+    }
+
+    /**
+     * Imports one record: inserts it, or for an existing UUID applies the {@code uuidAction}.
+     *
+     * @param uuid               the record UUID; when blank, or with {@link MEFLib.UuidAction#GENERATEUUID}, a new
+     *                           UUID is generated and set in the record
+     * @param uuidAction         what to do when a record with this UUID exists: fail
+     *                           ({@link MEFLib.UuidAction#NOTHING}), update it ({@link MEFLib.UuidAction#OVERWRITE}),
+     *                           delete and insert it again ({@link MEFLib.UuidAction#REMOVE_AND_REPLACE}) or import it
+     *                           with a new UUID ({@link MEFLib.UuidAction#GENERATEUUID})
+     * @param md                 the records of the file; the one at {@code index} is imported (and replaced in the
+     *                           list when its UUID changes)
+     * @param schema             the schema identifier of the record
+     * @param index              the position of the record in {@code md}, and of its id in {@code id}
+     * @param source             the source (site) uuid of the record; required unless a new UUID is generated
+     * @param sourceName         the source name, used to register an unknown source
+     * @param sourceTranslations the translations of the source name, used to register an unknown source
+     * @param context            the service context; its user must be able to edit an existing record
+     * @param id                 receives the internal id of the imported record at {@code index}
+     * @param createDate         the creation date of a new record, or null for now
+     * @param changeDate         the change date of a new record, or null for now
+     * @param groupId            the group owner of a new record
+     * @param isTemplate         the record type (metadata, template, sub-template...)
+     * @param refreshValidation  whether an overwritten record that has a validation status is validated again;
+     *                           false when the caller validates the record itself (harvesters)
+     * @throws UnAuthorizedException when the record exists and cannot be imported with this {@code uuidAction}
+     *                               or the user cannot edit it
+     */
+    public static void importRecord(String uuid, MEFLib.UuidAction uuidAction, List<Element> md, String schema, int index, String source,
+                                    String sourceName, Map<String, String> sourceTranslations, ServiceContext context, List<String> id, String createDate,
+                                    String changeDate, String groupId, MetadataType isTemplate, boolean refreshValidation) throws Exception {
 
         GeonetContext gc = (GeonetContext) context.getHandlerContext(Geonet.CONTEXT_NAME);
         IMetadataUtils metadataUtils = gc.getBean(IMetadataUtils.class);
@@ -567,7 +664,7 @@ public class Importer {
 
         String metadataId = "";
         if (metadataExist && uuidAction == MEFLib.UuidAction.NOTHING) {
-            throw new UnAuthorizedException("Record already exists. Change the import mode to overwrite or generating a new UUID.", null);
+            throw new UnAuthorizedException(RECORD_EXISTS, null);
         } else if (metadataExist && uuidAction == MEFLib.UuidAction.OVERWRITE) {
             String recordToUpdateId = metadataUtils.getMetadataId(uuid);
 
@@ -583,7 +680,7 @@ public class Importer {
                     .findAllById_MetadataId(Integer.parseInt(recordToUpdateId));
 
                 // Refresh validation status if set
-                boolean validate = !validationStatus.isEmpty();
+                boolean validate = refreshValidation && !validationStatus.isEmpty();
                 metadataManager.updateMetadata(
                     context, recordToUpdateId, md.get(index),
                     validate, true,
