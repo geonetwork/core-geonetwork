@@ -24,11 +24,18 @@
 package org.fao.geonet.kernel.datamanager.base;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 
+import org.fao.geonet.domain.MetadataValidation;
+import org.fao.geonet.domain.MetadataValidationId;
+import org.fao.geonet.domain.MetadataValidationStatus;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
 import org.jdom.Element;
 import org.junit.Before;
@@ -117,5 +124,31 @@ public class BaseMetadataValidatorMethodsTest {
         String result = (String) ReflectionTestUtils.invokeMethod(validator, "buildSchematronValidationErrorMessage",
                 context, "", schema, xml, errorReport);
         assertEquals("Schematron errors detected - Some error", result);
+    }
+
+    @Test
+    public void testIsValid_RequiredRuleSetThatCouldNotRunMakesTheRecordInvalid() {
+        assertFalse("A required rule set whose XSL throws is stored as NEVER_CALCULATED and must reject the record",
+            isValid(true, row("xsd", MetadataValidationStatus.VALID, true),
+                row("schematron-rules-iso", MetadataValidationStatus.NEVER_CALCULATED, true)));
+    }
+
+    @Test
+    public void testIsValid_OnlyRequiredFailuresCount() {
+        assertTrue(isValid(true, row("xsd", MetadataValidationStatus.VALID, true),
+            row("schematron-rules-iso", MetadataValidationStatus.INVALID, false),
+            row("schematron-rules-geonetwork", MetadataValidationStatus.NEVER_CALCULATED, false)));
+        assertFalse(isValid(true, row("xsd", MetadataValidationStatus.INVALID, true)));
+        assertFalse("Schematrons that could not be listed make the record invalid",
+            isValid(false, row("xsd", MetadataValidationStatus.VALID, true)));
+    }
+
+    private static boolean isValid(boolean schematronRan, MetadataValidation... rows) {
+        List<MetadataValidation> validations = Arrays.asList(rows);
+        return (Boolean) ReflectionTestUtils.invokeMethod(BaseMetadataValidator.class, "isValid", schematronRan, validations);
+    }
+
+    private static MetadataValidation row(String type, MetadataValidationStatus status, boolean required) {
+        return new MetadataValidation().setId(new MetadataValidationId(-1, type)).setStatus(status).setRequired(required);
     }
 }

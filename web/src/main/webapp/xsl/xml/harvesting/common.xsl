@@ -62,6 +62,9 @@
         <validate>
           <xsl:value-of select="$con/validate/value"/>
         </validate>
+        <saveValidationStatus>
+          <xsl:value-of select="$con/saveValidationStatus/value"/>
+        </saveValidationStatus>
         <importxslt>
           <xsl:value-of select="$con/importxslt/value"/>
         </importxslt>

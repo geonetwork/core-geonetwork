@@ -1,5 +1,5 @@
 //=============================================================================
-//===	Copyright (C) 2001-2025 Food and Agriculture Organization of the
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===	and United Nations Environment Programme (UNEP)
 //===
@@ -296,6 +296,12 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
             schema = dataMan.autodetectSchema(md);
         }
 
+        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, md, schema, params, result);
+        if (validations == null) {
+            log.info("Skipping metadata that does not validate. Path is : " + rf.getPath());
+            return;
+        }
+
         //
         // insert metadata
         //
@@ -346,6 +352,8 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
 
         addPrivileges(id, params.getPrivileges(), localGroups, context);
 
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+
         metadataManager.flush();
 
         dataMan.indexMetadata(id, batchingIndexSubmitter);
@@ -361,19 +369,7 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
             }
             // check that it is a known schema
             dataMan.autodetectSchema(md);
-
-            try {
-                Integer groupIdVal = null;
-                if (StringUtils.isNotEmpty(params.getOwnerIdGroup())) {
-                    groupIdVal = getGroupOwner();
-                }
-
-                params.getValidate().validate(dataMan, context, md, groupIdVal);
-                return (Element) md.detach();
-            } catch (Exception e) {
-                log.info("Skipping metadata that does not validate. Path is : " + rf.getPath());
-                result.doesNotValidate++;
-            }
+            return (Element) md.detach();
         } catch (NoSchemaMatchesException e) {
             log.warning("Skipping metadata with unknown schema. Path is : " + rf.getPath());
             result.unknownSchema++;
@@ -397,7 +393,7 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
         * @param recordInfo
         * @param force
         * @return true when the record is updated (and counted in updatedMetadata); false when it is
-        *     unchanged or could not be retrieved.
+        *     unchanged, could not be retrieved or is rejected by the validation.
         * @throws Exception
      */
     private boolean updateMetadata(RemoteFile rf, RecordInfo recordInfo, boolean force) throws Exception {
@@ -505,6 +501,12 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
                 }
             }
 
+            List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, md, schema, params, result);
+            if (validations == null) {
+                log.info("Skipping metadata that does not validate. Path is : " + rf.getPath());
+                return false;
+            }
+
             //
             // update metadata
             //
@@ -537,6 +539,8 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
 
             metadata.getCategories().clear();
             addCategories(metadata, params.getCategories(), localCateg, context, null, true);
+
+            HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
 
             dataMan.flush();
 

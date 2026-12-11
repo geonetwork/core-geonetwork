@@ -48,7 +48,7 @@ import org.fao.geonet.csw.common.requests.GetRecordByIdRequest;
 import org.fao.geonet.domain.Metadata;
 import org.fao.geonet.kernel.DataManager;
 import org.fao.geonet.kernel.HarvestValidationEnum;
-import org.fao.geonet.kernel.SchemaManager;
+import org.fao.geonet.kernel.datamanager.IMetadataValidator;
 import org.fao.geonet.kernel.datamanager.IMetadataIndexer;
 import org.fao.geonet.kernel.datamanager.IMetadataManager;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
@@ -208,10 +208,11 @@ public class AlignerTest {
     public void overrideDoesNotAppendPrivilegesWhenRecordIsRejectedByValidation() throws Exception {
         stubRetrievedRecord();
         givenOverrideCollisionWithAppendPrivileges();
-        params.setValidate(HarvestValidationEnum.XSDVALIDATION);
-        SchemaManager schemaManager = mock(SchemaManager.class);
-        when(schemaManager.autodetectSchema(any())).thenThrow(new IllegalStateException("invalid metadata"));
-        when(context.getBean(SchemaManager.class)).thenReturn(schemaManager);
+        params.setValidate(HarvestValidationEnum.SCHEMATRONVALIDATION);
+        IMetadataValidator metadataValidator = mock(IMetadataValidator.class);
+        when(metadataValidator.validateExternalMetadataStatus(any(), any(), any(), any()))
+            .thenThrow(new IllegalStateException("invalid metadata"));
+        when(context.getBean(IMetadataValidator.class)).thenReturn(metadataValidator);
 
         HarvestResult result = aligner.align(
             Collections.singletonList(new RecordInfo("uuid-1", "2020-01-01T00:00:00")), new ArrayList<>());

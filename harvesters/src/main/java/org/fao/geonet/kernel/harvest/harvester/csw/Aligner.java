@@ -39,6 +39,7 @@ import org.fao.geonet.csw.common.requests.GetRecordByIdRequest;
 import org.fao.geonet.domain.AbstractMetadata;
 import org.fao.geonet.domain.ISODate;
 import org.fao.geonet.domain.Metadata;
+import org.fao.geonet.domain.MetadataValidation;
 import org.fao.geonet.domain.MetadataType;
 import org.fao.geonet.domain.Pair;
 import org.fao.geonet.exceptions.OperationAbortedEx;
@@ -332,6 +333,12 @@ public class Aligner extends BaseAligner<CswParams> {
             md = translateMetadataContent(context, md, schema);
         }
 
+        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, md, schema, params, result);
+        if (validations == null) {
+            log.info("Ignoring invalid metadata with uuid " + ri.uuid);
+            return;
+        }
+
         //
         // insert metadata
         //
@@ -372,6 +379,8 @@ public class Aligner extends BaseAligner<CswParams> {
         String id = String.valueOf(metadata.getId());
 
         addPrivileges(id, params.getPrivileges(), localGroups, context);
+
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
 
         metadataIndexer.indexMetadata(id, batchingIndexSubmitter, IndexingMode.full);
         result.addedMetadata++;
@@ -488,6 +497,12 @@ public class Aligner extends BaseAligner<CswParams> {
             md = translateMetadataContent(context, md, schema);
         }
 
+        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, md, schema, params, result);
+        if (validations == null) {
+            log.info("Ignoring invalid metadata with uuid " + ri.uuid);
+            return false;
+        }
+
         boolean validate = false;
         boolean ufo = false;
         String language = context.getLanguage();
@@ -512,12 +527,13 @@ public class Aligner extends BaseAligner<CswParams> {
         metadata.getCategories().clear();
         addCategories(metadata, params.getCategories(), localCateg, context, null, true);
 
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+
         return true;
     }
 
     /**
      * Does CSW GetRecordById request. Returns null on error conditions:
-     *  - If validation is requested and the metadata does not validate.
      *  - No metadata is retrieved.
      *  - If metadata resource is duplicated.
      *  - An exception occurs retrieving the metadata.
@@ -550,19 +566,6 @@ public class Aligner extends BaseAligner<CswParams> {
             response = list.get(0);
             response = (Element) response.detach();
 
-
-            try {
-                Integer groupIdVal = null;
-                if (StringUtils.isNotEmpty(params.getOwnerIdGroup())) {
-                    groupIdVal = getGroupOwner();
-                }
-
-                params.getValidate().validate(dataMan, context, response, groupIdVal);
-            } catch (Exception e) {
-                log.info("Ignoring invalid metadata with uuid " + uuid, e);
-                result.doesNotValidate++;
-                return null;
-            }
 
             if (params.rejectDuplicateResource && (foundDuplicateForResource(uuid, response))) {
                     result.unchangedMetadata++;

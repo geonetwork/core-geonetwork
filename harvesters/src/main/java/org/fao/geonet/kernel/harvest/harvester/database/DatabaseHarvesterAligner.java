@@ -216,45 +216,31 @@ class DatabaseHarvesterAligner extends BaseAligner<DatabaseHarvesterParams> impl
         id = metadataUtils.getMetadataId(uuid);
         boolean collisionFromOtherSource = (id != null) && (localUuids.getID(uuid) == null);
 
-        // Resolve the UUID collision state before validating (see issue #9432): a record that
-        // already exists from another source and whose collision policy is SKIP must be counted as
-        // skipped without being validated. Validate only when the record will actually be inserted
-        // or updated; the SKIP case is handled in the collision switch below.
-        if (!params.isSkippedByUuidCollision(collisionFromOtherSource)) {
-            try {
-                Integer groupIdVal = null;
-                if (StringUtils.hasLength(params.getOwnerIdGroup())) {
-                    groupIdVal = Integer.parseInt(params.getOwnerIdGroup());
-                }
-
-                params.getValidate().validate(dataMan, context, metadataElement, groupIdVal);
-            } catch (Exception e) {
-                log.error("Ignoring invalid metadata with uuid " + uuid);
-                result.doesNotValidate++;
-                return id;
-            }
-        }
-
         setParams(params);
 
         if (id == null) {
             //Record is new
             id = addMetadata(metadataElement, uuid, schema);
-            result.addedMetadata++;
+            if (id != null) {
+                result.addedMetadata++;
+            }
         } else if (collisionFromOtherSource) {
             //Record does not belong to this harvester
             result.datasetUuidExist++;
 
             switch (params.getOverrideUuid()) {
                 case OVERRIDE:
-                    updateMetadata(metadataElement, metadataUtils.findOneByUuid(uuid), true);
-                    log.debug(String.format("Overriding record with uuid %s", uuid));
-                    result.updatedMetadata++;
+                    if (updateMetadata(metadataElement, metadataUtils.findOneByUuid(uuid), true)) {
+                        log.debug(String.format("Overriding record with uuid %s", uuid));
+                        result.updatedMetadata++;
+                    }
                     break;
                 case RANDOM:
                     log.debug(String.format("Generating random uuid for remote record with uuid %s", uuid));
                     id = addMetadata(metadataElement, UUID.randomUUID().toString(), schema);
-                    result.addedMetadata++;
+                    if (id != null) {
+                        result.addedMetadata++;
+                    }
                     break;
                 case SKIP:
                     log.info(String.format("Skipping record with uuid %s", uuid));
@@ -265,14 +251,18 @@ class DatabaseHarvesterAligner extends BaseAligner<DatabaseHarvesterParams> impl
             }
         } else {
             //record exists and belongs to this harvester
-            updateMetadata(metadataElement, metadataUtils.findOne(id), false);
-            result.updatedMetadata++;
+            if (updateMetadata(metadataElement, metadataUtils.findOne(id), false)) {
+                result.updatedMetadata++;
+            }
         }
 
         return id;
     }
 
-    private void updateMetadata(Element xml, AbstractMetadata originalMetadata, boolean force) throws Exception {
+    /**
+     * @return false when the record is rejected by the validation and left unchanged.
+     */
+    private boolean updateMetadata(Element xml, AbstractMetadata originalMetadata, boolean force) throws Exception {
         String id = Integer.toString(originalMetadata.getId());
         log.info("Updating metadata with id: " + id);
 
@@ -315,6 +305,12 @@ class DatabaseHarvesterAligner extends BaseAligner<DatabaseHarvesterParams> impl
             xml = translateMetadataContent(context, xml, schema);
         }
 
+        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, xml, schema, params, result);
+        if (validations == null) {
+            log.info("Ignoring invalid metadata with uuid " + uuid);
+            return false;
+        }
+
         final AbstractMetadata metadata = metadataManager.updateMetadata(context, id, xml, validate, ufo, language, changeDate,
             true, IndexingMode.none);
 
@@ -340,8 +336,11 @@ class DatabaseHarvesterAligner extends BaseAligner<DatabaseHarvesterParams> impl
         metadata.getCategories().clear();
         addCategories(metadata, params.getCategories(), localCateg, context, null, true);
 
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+
         metadataManager.flush();
         metadataIndexer.indexMetadata(id, batchingIndexSubmitter, IndexingMode.full);
+        return true;
     }
 
     /**
@@ -371,6 +370,12 @@ class DatabaseHarvesterAligner extends BaseAligner<DatabaseHarvesterParams> impl
         // Translate metadata
         if (params.isTranslateContent()) {
             xml = translateMetadataContent(context, xml, schema);
+        }
+
+        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, xml, schema, params, result);
+        if (validations == null) {
+            log.info("Ignoring invalid metadata with uuid " + uuid);
+            return null;
         }
 
         //
@@ -409,6 +414,7 @@ class DatabaseHarvesterAligner extends BaseAligner<DatabaseHarvesterParams> impl
 
         addPrivileges(id, params.getPrivileges(), localGroups, context);
 
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
         metadataIndexer.indexMetadata(id, batchingIndexSubmitter, IndexingMode.full);
 
         return id;

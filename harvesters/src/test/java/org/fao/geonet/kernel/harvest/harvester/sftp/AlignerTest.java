@@ -25,28 +25,39 @@ package org.fao.geonet.kernel.harvest.harvester.sftp;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.same;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import jeeves.server.context.ServiceContext;
 import org.fao.geonet.Logger;
 import org.fao.geonet.domain.Metadata;
+import org.fao.geonet.domain.MetadataValidation;
+import org.fao.geonet.domain.MetadataValidationId;
+import org.fao.geonet.domain.MetadataValidationStatus;
+import org.fao.geonet.domain.Pair;
 import org.fao.geonet.kernel.DataManager;
 import org.fao.geonet.kernel.HarvestValidationEnum;
-import org.fao.geonet.kernel.SchemaManager;
 import org.fao.geonet.kernel.datamanager.IMetadataIndexer;
 import org.fao.geonet.kernel.datamanager.IMetadataManager;
 import org.fao.geonet.kernel.datamanager.IMetadataSchemaUtils;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
+import org.fao.geonet.kernel.datamanager.IMetadataValidator;
 import org.fao.geonet.kernel.harvest.harvester.AbstractParams;
 import org.fao.geonet.kernel.harvest.harvester.HarvestResult;
 import org.fao.geonet.kernel.harvest.harvester.RecordInfo;
@@ -57,6 +68,7 @@ import org.fao.geonet.repository.OperationAllowedRepository;
 import org.jdom.Element;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 
 /**
  * Regression tests for the SFTP {@link Aligner}, covering:
@@ -76,6 +88,7 @@ public class AlignerTest {
     private IMetadataSchemaUtils metadataSchemaUtils;
     private IMetadataManager metadataManager;
     private IMetadataUtils metadataUtils;
+    private IMetadataValidator metadataValidator;
     private SftpParams params;
     private Aligner aligner;
 
@@ -99,6 +112,8 @@ public class AlignerTest {
         when(metadataCategoryRepository.findAll()).thenReturn(new ArrayList<>());
         when(context.getBean(MetadataCategoryRepository.class)).thenReturn(metadataCategoryRepository);
         when(context.getLanguage()).thenReturn("eng");
+        metadataValidator = mock(IMetadataValidator.class);
+        when(context.getBean(IMetadataValidator.class)).thenReturn(metadataValidator);
 
         params = new SftpParams(mock(DataManager.class));
         params.xslfilter = "";
@@ -150,37 +165,13 @@ public class AlignerTest {
     // ----------------------------------------------------------------------------------------
     // #9432 - UUID collision SKIP must be resolved before validation.
     //
-    // The decision has two parts, now shared across the database, local filesystem and sftp
-    // harvesters:
-    //   1. detection - isCollisionFromOtherSource(existingId, uuid): the record exists in the
-    //      catalogue but does not belong to this harvester (a genuine collision). The existing id
-    //      is resolved once by getExistingMetadataId() and reused by insertOrUpdate();
-    //   2. policy    - AbstractParams.isSkippedByUuidCollision(collision): that collision must be
-    //      skipped because the configured policy is SKIP.
-    // When both hold, harvest() bypasses validation, so an invalid record that collides with an
-    // existing one is counted as uuidSkipped instead of doesNotValidate.
+    // isCollisionFromOtherSource(existingId, uuid) detects a genuine collision: the record exists in
+    // the catalogue but does not belong to this harvester. The existing id is resolved once by
+    // getExistingMetadataId() and reused by insertOrUpdate(). Under the SKIP policy the collision
+    // switch only counts the record as skipped: records are validated in addMetadata /
+    // updatingLocalMetadata, so an invalid colliding record is counted as uuidSkipped, not
+    // doesNotValidate.
     // ----------------------------------------------------------------------------------------
-
-    @Test
-    public void skipsCollisionWhenPolicyIsSkip() {
-        params.setOverrideUuid(AbstractParams.OverrideUuid.SKIP);
-
-        assertTrue("A collision from another source with SKIP policy must be skipped before validation",
-            params.isSkippedByUuidCollision(true));
-        assertFalse("Without a collision there is nothing to skip",
-            params.isSkippedByUuidCollision(false));
-    }
-
-    @Test
-    public void doesNotSkipCollisionWhenPolicyIsNotSkip() {
-        params.setOverrideUuid(AbstractParams.OverrideUuid.OVERRIDE);
-        assertFalse("OVERRIDE records must still be validated",
-            params.isSkippedByUuidCollision(true));
-
-        params.setOverrideUuid(AbstractParams.OverrideUuid.RANDOM);
-        assertFalse("RANDOM records must still be validated",
-            params.isSkippedByUuidCollision(true));
-    }
 
     @Test
     public void detectsCollisionFromAnotherSource() throws Exception {
@@ -248,6 +239,8 @@ public class AlignerTest {
 
         aligner.alignRecord(md, new ArrayList<>());
 
+        // Same for every validation mode: a skipped record never reaches the validation.
+        verify(metadataValidator, never()).validateExternalMetadataStatus(any(), any(), any(), any());
         assertEquals("A colliding SKIP record must not be validated (see #9432)",
             0, result.doesNotValidate);
         assertEquals("A colliding SKIP record must be counted as skipped",
@@ -270,6 +263,114 @@ public class AlignerTest {
             1, result.doesNotValidate);
         assertEquals("A record rejected by validation must not be skipped/inserted",
             0, result.uuidSkipped);
+        assertEquals("A rejected record must not be updated", 0, result.updatedMetadata);
+    }
+
+    /**
+     * With the "override" policy and the "append privileges" option, a record from another source that is
+     * rejected by the validation is not overridden, so its privileges must not be changed either.
+     */
+    @Test
+    public void overrideDoesNotAppendPrivilegesWhenRecordIsRejectedByValidation() throws Exception {
+        params.setOverrideUuid(AbstractParams.OverrideUuid.OVERRIDE);
+        params.setIfRecordExistAppendPrivileges(true);
+        HarvestResult result = givenAValidationThatFailsWhenReached();
+
+        Element md = givenARecord("uuid-1");
+        givenCollisionFromAnotherSource("uuid-1", "5");
+
+        aligner.alignRecord(md, new ArrayList<>());
+
+        assertEquals(1, result.doesNotValidate);
+        assertEquals("Privileges must not change on a record that was not overridden",
+            0, result.privilegesAppendedOnExistingRecord);
+    }
+
+    // ----------------------------------------------------------------------------------------
+    // Validation status stored after insert/update (harvester validation persistence).
+    // ----------------------------------------------------------------------------------------
+
+    @Test
+    public void updatedRecordValidationIsStoredOnTheUpdatedRecord() throws Exception {
+        params.setValidate(HarvestValidationEnum.NOVALIDATION);
+        params.setSaveValidationStatus(true);
+        HarvestResult result = setHarvestResult();
+        Element md = new Element("root");
+        Metadata updated = givenAnUpdateReturning(md);
+        updated.setId(1);
+        List<MetadataValidation> rows = givenValidationRows(md);
+
+        aligner.updatingLocalMetadata(new RecordInfo("uuid-1", "2020-01-01T00:00:00", DETECTED_SCHEMA, null), "1", md, false);
+
+        // The validated element is the one stored by updateMetadata (stubbed for this exact element).
+        verify(metadataManager).updateMetadata(eq(context), eq("1"), same(md), eq(false), eq(false),
+            anyString(), any(), eq(true), eq(IndexingMode.none));
+        verify(metadataValidator).saveValidationStatus(1, rows);
+        assertEquals("The invalid updated record must be counted", 1, result.invalidMetadata);
+    }
+
+    @Test
+    public void outdatedStatusIsRemovedWhenTheStatusIsNotSaved() throws Exception {
+        params.setValidate(HarvestValidationEnum.NOVALIDATION);
+        HarvestResult result = setHarvestResult();
+        Element md = new Element("root");
+        givenAnUpdateReturning(md).setId(1);
+
+        aligner.updatingLocalMetadata(new RecordInfo("uuid-1", "2020-01-01T00:00:00", DETECTED_SCHEMA, null), "1", md, false);
+
+        verify(metadataValidator, never()).validateExternalMetadataStatus(any(), any(), any(), any());
+        verify(metadataValidator).saveValidationStatus(1, Collections.emptyList());
+        assertEquals(0, result.invalidMetadata);
+    }
+
+    @Test
+    public void newRecordRejectedByValidationIsNotInserted() throws Exception {
+        HarvestResult result = givenAValidationThatFailsWhenReached();
+        Element md = givenARecord("uuid-1");
+
+        aligner.alignRecord(md, new ArrayList<>());
+
+        verify(metadataManager, never()).insertMetadata(any(), any(), any(), any(), anyBoolean(), any(), anyBoolean(), any());
+        assertEquals(1, result.doesNotValidate);
+        assertEquals(0, result.addedMetadata);
+    }
+
+    @Test
+    public void newRecordIsValidatedAsStoredAndItsRowsSavedWithTheNewId() throws Exception {
+        params.setValidate(HarvestValidationEnum.NOVALIDATION);
+        params.setSaveValidationStatus(true);
+        params.setOwnerId("1");
+        HarvestResult result = setHarvestResult();
+        Element md = givenARecord("uuid-1");
+        List<MetadataValidation> rows = givenValidationRows(md);
+        Metadata inserted = new Metadata();
+        inserted.setId(7);
+        ArgumentCaptor<Element> stored = ArgumentCaptor.forClass(Element.class);
+        when(metadataManager.insertMetadata(any(), any(), stored.capture(), any(), anyBoolean(), any(), anyBoolean(), any()))
+            .thenReturn(inserted);
+
+        aligner.alignRecord(md, new ArrayList<>());
+
+        assertSame("The validated record must be the stored record", md, stored.getValue());
+        verify(metadataValidator).saveValidationStatus(7, rows);
+        assertEquals(1, result.addedMetadata);
+        assertEquals(1, result.invalidMetadata);
+    }
+
+    private List<MetadataValidation> givenValidationRows(Element md) {
+        List<MetadataValidation> rows = Collections.singletonList(new MetadataValidation()
+            .setId(new MetadataValidationId(-1, "xsd")).setStatus(MetadataValidationStatus.INVALID).setRequired(true));
+        when(metadataValidator.validateExternalMetadataStatus(eq(DETECTED_SCHEMA), same(md), eq("eng"), any()))
+            .thenReturn(Pair.read(rows, false));
+        return rows;
+    }
+
+    private Metadata givenAnUpdateReturning(Element md) throws Exception {
+        Metadata updated = new Metadata();
+        when(metadataSchemaUtils.autodetectSchema(eq(md), any())).thenReturn(DETECTED_SCHEMA);
+        when(metadataManager.updateMetadata(eq(context), eq("1"), eq(md), eq(false), eq(false),
+            anyString(), any(), eq(true), eq(IndexingMode.none))).thenReturn(updated);
+        return updated;
     }
 
     private Element givenARecord(String uuid) throws Exception {
@@ -283,19 +384,21 @@ public class AlignerTest {
     private void givenCollisionFromAnotherSource(String uuid, String existingId) throws Exception {
         // Record exists in the catalogue (existingId) but does not belong to this harvester.
         when(metadataUtils.getMetadataId(uuid)).thenReturn(existingId);
+        Metadata existing = new Metadata();
+        existing.setId(Integer.parseInt(existingId));
+        when(metadataUtils.findOneByUuid(uuid)).thenReturn(existing);
         setLocalUuids(uuidMapperReturning(uuid, null));
     }
 
     /**
-     * Configures XSD validation backed by a {@link SchemaManager} that always throws, so validation
-     * fails whenever it is actually reached. The tests assert on the resulting counters to prove
-     * whether validation ran, and returns the {@link HarvestResult} wired into the aligner.
+     * Configures Schematron validation with a validator that always fails, so a record reaching the
+     * validation is rejected. The tests assert on the resulting counters to prove whether validation
+     * ran, and returns the {@link HarvestResult} wired into the aligner.
      */
     private HarvestResult givenAValidationThatFailsWhenReached() throws Exception {
-        params.setValidate(HarvestValidationEnum.XSDVALIDATION);
-        SchemaManager schemaManager = mock(SchemaManager.class);
-        when(schemaManager.autodetectSchema(any())).thenThrow(new IllegalStateException("invalid metadata"));
-        when(context.getBean(SchemaManager.class)).thenReturn(schemaManager);
+        params.setValidate(HarvestValidationEnum.SCHEMATRONVALIDATION);
+        when(metadataValidator.validateExternalMetadataStatus(any(), any(), any(), any()))
+            .thenThrow(new IllegalStateException("invalid metadata"));
         return setHarvestResult();
     }
 

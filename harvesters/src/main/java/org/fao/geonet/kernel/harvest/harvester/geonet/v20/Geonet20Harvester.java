@@ -1,5 +1,5 @@
 //=============================================================================
-//===    Copyright (C) 2001-2025 Food and Agriculture Organization of the
+//===    Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===    United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===    and United Nations Environment Programme (UNEP)
 //===
@@ -108,6 +108,7 @@ public class Geonet20Harvester extends AbstractHarvester<HarvestResult, GeonetPa
             add(site, "skipped", ar.schemaSkipped + ar.uuidSkipped);
             add(site, "removed", ar.locallyRemoved);
             add(site, "doesNotValidate", ar.doesNotValidate);
+            add(site, "invalidMetadata", ar.invalidMetadata);
 
             info.addContent(site);
         }

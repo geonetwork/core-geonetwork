@@ -33,10 +33,11 @@ Provide the following information:
 
 - **Configure response processing for CSW**
     - *Action on UUID collision*: When a harvester finds the same UUID on a record collected by another method (another harvester, importer, dashboard editor,...), should this record be skipped (default), overridden, or generate a new UUID?
-    - *Validate records before import*: Defines the criteria to reject metadata that is invalid according to XML structure (XSD) and validation rules (schematron).
-        - Accept all metadata without validation.
+    - *Validate records before import*: Defines the criteria to reject metadata that is invalid according to XML structure (XSD) and validation rules (schematron). See [Validation of harvested records](index.md#validation-of-harvested-records).
+        - Accept all metadata.
         - Accept metadata that are XSD valid.
         - Accept metadata that are XSD and schematron valid.
+    - *Save the validation status*: Validates every harvested record and stores its validation status, so harvested records can be filtered by validity. Harvests take longer. See [Validation of harvested records](index.md#validation-of-harvested-records).
     - *Check for duplicate resources based on the resource identifier*: If checked, ignores metadata with a resource identifier (`gmd:identificationInfo/*/gmd:citation/gmd:CI_Citation/gmd:identifier/*/gmd:code/gco:CharacterString`) that is assigned to another metadata record in the catalog. It only applies to records in ISO19139 or ISO profiles.
     - *XPath filter*: (Optional) When record is retrived from remote server, check an XPath expression to accept or discard the record.
     - *XSL transformation to apply*: (Optional)  The referenced XSL transform will be applied to each metadata record before it is added to GeoNetwork.
