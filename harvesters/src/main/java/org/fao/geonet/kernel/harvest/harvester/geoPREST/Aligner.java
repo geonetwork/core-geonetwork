@@ -1,5 +1,5 @@
 //=============================================================================
-//===	Copyright (C) 2001-2013 Food and Agriculture Organization of the
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===	and United Nations Environment Programme (UNEP)
 //===
@@ -38,6 +38,7 @@ import org.fao.geonet.domain.AbstractMetadata;
 import org.fao.geonet.domain.ISODate;
 import org.fao.geonet.domain.Metadata;
 import org.fao.geonet.domain.MetadataType;
+import org.fao.geonet.domain.MetadataValidation;
 import org.fao.geonet.kernel.DataManager;
 import org.fao.geonet.kernel.GeonetworkDataDirectory;
 import org.fao.geonet.kernel.UpdateDatestamp;
@@ -48,6 +49,7 @@ import org.fao.geonet.kernel.harvest.harvester.CategoryMapper;
 import org.fao.geonet.kernel.harvest.harvester.GroupMapper;
 import org.fao.geonet.kernel.harvest.harvester.HarvestError;
 import org.fao.geonet.kernel.harvest.harvester.HarvestResult;
+import org.fao.geonet.kernel.harvest.harvester.HarvesterUtil;
 import org.fao.geonet.kernel.harvest.harvester.RecordInfo;
 import org.fao.geonet.kernel.harvest.harvester.UUIDMapper;
 import org.fao.geonet.kernel.search.IndexingMode;
@@ -171,6 +173,12 @@ public class Aligner extends BaseAligner<GeoPRESTParams> {
         if (log.isDebugEnabled())
             log.debug("  - Adding metadata with remote uuid:" + ri.uuid + " schema:" + schema);
 
+        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, md, schema, params, result);
+        if (validations == null) {
+            log.info("Ignoring invalid metadata with uuid " + ri.uuid);
+            return;
+        }
+
         //
         // insert metadata
         //
@@ -198,6 +206,7 @@ public class Aligner extends BaseAligner<GeoPRESTParams> {
 
         addPrivileges(id, params.getPrivileges(), localGroups, context);
 
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
         dataMan.indexMetadata(id, batchingIndexSubmitter);
         result.addedMetadata++;
     }
@@ -226,6 +235,13 @@ public class Aligner extends BaseAligner<GeoPRESTParams> {
 
                 if (md == null) return;
 
+                List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, md,
+                    dataMan.autodetectSchema(md, null), params, result);
+                if (validations == null) {
+                    log.info("Ignoring invalid metadata with uuid " + ri.uuid);
+                    return;
+                }
+
                 //
                 // update metadata
                 //
@@ -240,6 +256,9 @@ public class Aligner extends BaseAligner<GeoPRESTParams> {
 
                 metadata.getCategories().clear();
                 addCategories(metadata, params.getCategories(), localCateg, context, null, true);
+
+                HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+
                 metadataManager.flush();
 
                 dataMan.indexMetadata(id, batchingIndexSubmitter);
@@ -260,8 +279,7 @@ public class Aligner extends BaseAligner<GeoPRESTParams> {
     }
 
     /**
-     * Does REST document request. If validation is requested and the metadata does not validate,
-     * null is returned. If transformation is requested then metadata is transformed.
+     * Does REST document request. If transformation is requested then metadata is transformed.
      *
      * @param uuid uuid of metadata to request
      * @return metadata the metadata
@@ -287,19 +305,6 @@ public class Aligner extends BaseAligner<GeoPRESTParams> {
 
             if (log.isDebugEnabled()) {
                 log.debug("Record got:\n" + Xml.getString(response));
-            }
-
-            try {
-                Integer groupIdVal = null;
-                if (StringUtils.isNotEmpty(params.getOwnerIdGroup())) {
-                    groupIdVal = getGroupOwner();
-                }
-
-                params.getValidate().validate(dataMan, context, response, groupIdVal);
-            } catch (Exception e) {
-                log.info("Ignoring invalid metadata with uuid " + uuid);
-                result.doesNotValidate++;
-                return null;
             }
 
             // transform it here if requested

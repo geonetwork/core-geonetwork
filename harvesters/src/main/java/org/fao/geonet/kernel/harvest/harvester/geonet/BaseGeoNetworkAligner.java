@@ -55,6 +55,7 @@ import org.fao.geonet.domain.Metadata;
 import org.fao.geonet.domain.MetadataResource;
 import org.fao.geonet.domain.MetadataResourceVisibility;
 import org.fao.geonet.domain.MetadataType;
+import org.fao.geonet.domain.MetadataValidation;
 import org.fao.geonet.domain.Pair;
 import org.fao.geonet.domain.userfeedback.RatingsSetting;
 import org.fao.geonet.exceptions.NoSchemaMatchesException;
@@ -418,22 +419,10 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
                                    Element info, boolean localRating, boolean force) throws Exception {
         String date = localUuids.getChangeDate(ri.uuid);
 
-
-        try {
-            Integer groupIdVal = null;
-            if (StringUtils.isNotEmpty(params.getOwnerIdGroup())) {
-                groupIdVal = getGroupOwner();
-            }
-
-            params.getValidate().validate(dataMan, context, md, groupIdVal);
-        } catch (Exception e) {
-            log.info("Ignoring invalid metadata uuid: " + ri.uuid);
-            result.doesNotValidate++;
-            return false;
-        }
-
         Metadata metadata;
-        if (!force && !ri.isMoreRecentThan(date)) {
+        List<MetadataValidation> validations = null;
+        boolean xmlUpdated = force || ri.isMoreRecentThan(date);
+        if (!xmlUpdated) {
             log.info("  - XML not changed for local metadata with uuid:" + ri.uuid);
             result.unchangedMetadata++;
             metadata = metadataRepository.findOneById(Integer.parseInt(id));
@@ -462,6 +451,12 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
                     log.warning("  - Detected schema '" + schema + "' is different from the one of the metadata in the catalog '" + ri.schema + "'. Using the detected one.");
                     updateSchema = true;
                 }
+            }
+
+            validations = HarvesterUtil.validateOrRejectMetadata(context, md, schema, params, result);
+            if (validations == null) {
+                log.info("Ignoring invalid metadata uuid: " + ri.uuid);
+                return false;
             }
 
             // update metadata
@@ -525,6 +520,8 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
         }
 
         metadataManager.save(metadata);
+
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
 
         metadataIndexer.indexMetadata(id, this.batchingIndexSubmitter, IndexingMode.full);
         return true;
@@ -962,19 +959,6 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
             log.debug("  - Adding metadata with remote uuid:" + ri.uuid);
         }
 
-        try {
-            Integer groupIdVal = null;
-            if (StringUtils.isNotEmpty(params.getOwnerIdGroup())) {
-                groupIdVal = getGroupOwner();
-            }
-
-            params.getValidate().validate(dataMan, context, md, groupIdVal);
-        } catch (Exception e) {
-            log.info("Ignoring invalid metadata uuid: " + uuid);
-            result.doesNotValidate++;
-            return null;
-        }
-
         if (params.mefFormatFull && ri.schema.startsWith(ISO19139SchemaPlugin.IDENTIFIER)) {
             // In GeoNetwork 3.x, links to resources changed:
             // * thumbnails contain full URL instead of file name only
@@ -985,6 +969,12 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
         if (!params.xslfilter.isEmpty()) {
             md = HarvesterUtil.processMetadata(metadataSchemaUtils.getSchema(schema),
                 md, processName, processParams);
+        }
+
+        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, md, schema, params, result);
+        if (validations == null) {
+            log.info("Ignoring invalid metadata uuid: " + uuid);
+            return null;
         }
 
         // insert metadata
@@ -1040,6 +1030,8 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
             addPrivilegesFromGroupPolicy(id, info.getChild("privileges"));
         }
         context.getBean(IMetadataManager.class).save(metadata);
+
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
 
         metadataIndexer.indexMetadata(id, this.batchingIndexSubmitter, IndexingMode.full);
         result.addedMetadata++;

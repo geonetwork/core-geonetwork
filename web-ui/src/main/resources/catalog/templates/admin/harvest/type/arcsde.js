@@ -27,7 +27,8 @@ var gnHarvesterarcsde = {
               "databaseType": ""
             },
             "content":   {
-              "validate": "NOVALIDATION"
+              "validate": "NOVALIDATION",
+              "saveValidationStatus": false
             },
             "options":   {
               "every": "0 0 0 ? * *",
@@ -78,6 +79,7 @@ var gnHarvesterarcsde = {
                 + '  </options>'
                 + '  <content>'
                 + '    <validate>' + h.content.validate + '</validate>'
+                + '    <saveValidationStatus>' + (h.content.saveValidationStatus === true) + '</saveValidationStatus>'
                 + '  </content>'
                 + $scope.buildResponseGroup(h)
                 + $scope.buildResponseCategory(h) + '</node>';

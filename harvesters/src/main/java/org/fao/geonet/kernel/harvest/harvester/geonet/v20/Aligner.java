@@ -1,5 +1,5 @@
 //=============================================================================
-//===    Copyright (C) 2001-2025 Food and Agriculture Organization of the
+//===    Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===    United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===    and United Nations Environment Programme (UNEP)
 //===
@@ -40,6 +40,7 @@ import org.fao.geonet.kernel.datamanager.IMetadataUtils;
 import org.fao.geonet.kernel.harvest.AbstractAligner;
 import org.fao.geonet.kernel.harvest.harvester.CategoryMapper;
 import org.fao.geonet.kernel.harvest.harvester.HarvestResult;
+import org.fao.geonet.kernel.harvest.harvester.HarvesterUtil;
 import org.fao.geonet.kernel.harvest.harvester.UUIDMapper;
 import org.fao.geonet.kernel.search.IndexingMode;
 import org.fao.geonet.kernel.search.submission.DirectIndexSubmitter;
@@ -151,8 +152,9 @@ public class Aligner extends AbstractAligner<GeonetParams> {
 
                 if (id == null) {
                     id = addMetadata(info);
-                } else {
-                    updateMetadata(siteId, info, id);
+                } else if (!updateMetadata(siteId, info, id)) {
+                    //--- rejected by the validation: the local record is left unchanged and not reindexed
+                    id = null;
                 }
 
                 metadataManager.flush();
@@ -186,6 +188,12 @@ public class Aligner extends AbstractAligner<GeonetParams> {
 
         if (md == null) {
             log.warning("  - Cannot get metadata (possibly bad XML) with remote id=" + remoteId);
+            return null;
+        }
+
+        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, md, schema, params, result);
+        if (validations == null) {
+            log.info("Ignoring invalid metadata: " + remoteId);
             return null;
         }
 
@@ -224,6 +232,8 @@ public class Aligner extends AbstractAligner<GeonetParams> {
 
         addPrivileges(id);
 
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+
         return id;
     }
 
@@ -258,7 +268,10 @@ public class Aligner extends AbstractAligner<GeonetParams> {
         dataMan.setOperation(context, id, "1", "0");
     }
 
-    private void updateMetadata(String siteId, Element info, String id) throws Exception {
+    /**
+     * @return false when the record is rejected by the validation and left unchanged.
+     */
+    private boolean updateMetadata(String siteId, Element info, String id) throws Exception {
         String remoteId = info.getChildText("id");
         String remoteUuid = info.getChildText("uuid");
         String changeDate = info.getChildText("changeDate");
@@ -270,12 +283,18 @@ public class Aligner extends AbstractAligner<GeonetParams> {
 
             result.uuidSkipped++;
         } else {
-            updateMetadata(id, remoteId, remoteUuid, changeDate);
+            if (!updateMetadata(id, remoteId, remoteUuid, changeDate)) {
+                return false;
+            }
             updateCategories(id, info);
         }
+        return true;
     }
 
-    private void updateMetadata(String id, String remoteId, String remoteUuid, String changeDate) throws Exception {
+    /**
+     * @return false when the record is rejected by the validation and left unchanged.
+     */
+    private boolean updateMetadata(String id, String remoteId, String remoteUuid, String changeDate) throws Exception {
         String date = localUuids.getChangeDate(remoteUuid);
 
         if (!updateCondition(date, changeDate)) {
@@ -290,17 +309,27 @@ public class Aligner extends AbstractAligner<GeonetParams> {
             if (md == null) {
                 log.warning("  - Cannot get metadata (possibly bad XML) with remote id=" + remoteId);
             } else {
+                List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(
+                    context, md, dataMan.autodetectSchema(md), params, result);
+                if (validations == null) {
+                    log.info("Ignoring invalid metadata: " + remoteId);
+                    return false;
+                }
+
                 //
                 // update metadata
                 //
                 boolean validate = false;
                 boolean ufo = false;
                 String language = context.getLanguage();
-                metadataManager.updateMetadata(context, id, md, validate, ufo, language, changeDate, false, IndexingMode.none);
+                AbstractMetadata metadata = metadataManager.updateMetadata(context, id, md, validate, ufo, language, changeDate, false, IndexingMode.none);
+
+                HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
 
                 result.updatedMetadata++;
             }
         }
+        return true;
     }
 
     private void updateCategories(String id, Element info) throws Exception {
@@ -355,8 +384,7 @@ public class Aligner extends AbstractAligner<GeonetParams> {
     }
 
     /**
-     * Retrieves remote metadata. If validation is requested and the metadata does not validate,
-     * returns null.
+     * Retrieves remote metadata.
      */
     private Element getRemoteMetadata(XmlRequest req, String id) throws Exception {
         req.setAddress(params.getServletPath() + "/srv/en/" + Geonet.Service.XML_METADATA_GET);
@@ -370,20 +398,7 @@ public class Aligner extends AbstractAligner<GeonetParams> {
             if (info != null)
                 info.detach();
 
-            try {
-                Integer groupIdVal = null;
-                if (StringUtils.isNotEmpty(params.getOwnerIdGroup())) {
-                    groupIdVal = getGroupOwner();
-                }
-
-                params.getValidate().validate(dataMan, context, md, groupIdVal);
-                return (Element) md.detach();
-            } catch (Exception e) {
-                log.info("Ignoring invalid metadata: " + id);
-                result.doesNotValidate++;
-            }
-
-            return md;
+            return (Element) md.detach();
         } catch (Exception e) {
             log.warning("Cannot retrieve remote metadata with id:" + id);
             log.warning(" (C) Error is : " + e.getMessage());

@@ -46,6 +46,14 @@ public class SchematronValidatorExternalMd extends AbstractSchematronValidator {
 
     public Element applyCustomSchematronRules(String schema, Element md,
                                               String lang, List<MetadataValidation> validations, Integer groupOwnerId) {
+        return applyCustomSchematronRules(schema, md, lang, validations, groupOwnerId, Collections.emptySet());
+    }
+
+    /**
+     * @param skippedRules rule names (e.g. schematron-rules-url-check) not to run, whatever their requirement.
+     */
+    public Element applyCustomSchematronRules(String schema, Element md, String lang, List<MetadataValidation> validations,
+                                              Integer groupOwnerId, Set<String> skippedRules) {
 
         SchemaManager schemaManager = ApplicationContextHolder.get().getBean(SchemaManager.class);
 
@@ -57,6 +65,9 @@ public class SchematronValidatorExternalMd extends AbstractSchematronValidator {
             List<ApplicableSchematron> applicableSchematron = getApplicableSchematronList(md, metadataSchema, groupOwnerId);
 
             for (ApplicableSchematron applicable : applicableSchematron) {
+                if (skippedRules.contains(applicable.getSchematron().getRuleName())) {
+                    continue;
+                }
                 // Pass -1 as metadataId for external validation since the metadata is not in the database.
                 // Schematron rules can reference the metadataId parameter, but attempting to look up metadata
                 // using -1 will return empty results.

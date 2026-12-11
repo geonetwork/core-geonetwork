@@ -27,6 +27,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -63,7 +64,7 @@ import org.fao.geonet.domain.userfeedback.RatingsSetting;
 import org.fao.geonet.kernel.AccessManager;
 import org.fao.geonet.kernel.DataManager;
 import org.fao.geonet.kernel.HarvestValidationEnum;
-import org.fao.geonet.kernel.SchemaManager;
+import org.fao.geonet.kernel.datamanager.IMetadataValidator;
 import org.fao.geonet.kernel.datamanager.IMetadataIndexer;
 import org.fao.geonet.kernel.datamanager.IMetadataManager;
 import org.fao.geonet.kernel.datamanager.IMetadataOperations;
@@ -246,9 +247,8 @@ public class BaseGeoNetworkAlignerTest {
     public void recordThatDoesNotValidateIsNotUpdatedNorIndexedNorGetsResources() throws Throwable {
         givenACollidingRecordWithOverridePolicy();
         givenARetrievableMef();
-        params.setValidate(HarvestValidationEnum.XSDVALIDATION);
-        when(context.getBean(SchemaManager.class)).thenReturn(mock(SchemaManager.class));
-        doThrow(new Exception("invalid")).when(dataMan).validate(any(), any(Element.class));
+        params.setValidate(HarvestValidationEnum.SCHEMATRONVALIDATION);
+        givenAValidationThatFails();
 
         aligner.align(remoteRecords(), new ArrayList<>());
 
@@ -265,9 +265,8 @@ public class BaseGeoNetworkAlignerTest {
         when(metadataSchemaUtils.existsSchema(DETECTED_SCHEMA)).thenReturn(true);
         when(settingManager.getValue(Settings.SYSTEM_LOCALRATING_ENABLE)).thenReturn(RatingsSetting.BASIC);
         when(metadataUtils.getMetadataId(UUID)).thenReturn(null);
-        params.setValidate(HarvestValidationEnum.XSDVALIDATION);
-        when(context.getBean(SchemaManager.class)).thenReturn(mock(SchemaManager.class));
-        doThrow(new Exception("invalid")).when(dataMan).validate(any(), any(Element.class));
+        params.setValidate(HarvestValidationEnum.SCHEMATRONVALIDATION);
+        givenAValidationThatFails();
 
         aligner.align(remoteRecords(), new ArrayList<>());
 
@@ -276,6 +275,22 @@ public class BaseGeoNetworkAlignerTest {
         verify(store, never()).putResource(any(), anyString(), anyString(), any(InputStream.class), any(Date.class),
             any(), anyBoolean());
         verify(metadataIndexer, never()).indexMetadata(any(), any(), any());
+    }
+
+    @Test
+    public void unchangedRecordKeepsItsSavedValidationStatus() throws Throwable {
+        params.setSaveValidationStatus(true);
+        IMetadataValidator metadataValidator = mock(IMetadataValidator.class);
+        when(context.getBean(IMetadataValidator.class)).thenReturn(metadataValidator);
+        aligner.localUuids = mock(UUIDMapper.class);
+        when(aligner.localUuids.getChangeDate(UUID)).thenReturn("2026-01-01T00:00:00");
+        when(metadataRepository.findOneById(Integer.parseInt(EXISTING_ID))).thenReturn(new Metadata());
+
+        RecordInfo ri = new RecordInfo(UUID, "2026-01-01T00:00:00", DETECTED_SCHEMA, null);
+        invokeUpdateMetadata(ri, EXISTING_ID, new Element("root"), newInfoElement(), true, false);
+
+        assertEquals(1, result().unchangedMetadata);
+        verify(metadataValidator, never()).saveValidationStatus(anyInt(), any());
     }
 
     private void givenACollidingRecordWithOverridePolicy() throws Exception {
@@ -330,5 +345,12 @@ public class BaseGeoNetworkAlignerTest {
         } catch (InvocationTargetException e) {
             throw e.getCause();
         }
+    }
+
+    private void givenAValidationThatFails() {
+        IMetadataValidator metadataValidator = mock(IMetadataValidator.class);
+        when(metadataValidator.validateExternalMetadataStatus(any(), any(), any(), any()))
+            .thenThrow(new IllegalStateException("invalid metadata"));
+        when(context.getBean(IMetadataValidator.class)).thenReturn(metadataValidator);
     }
 }

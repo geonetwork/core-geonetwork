@@ -29,6 +29,7 @@ import org.fao.geonet.domain.AbstractMetadata;
 import org.fao.geonet.domain.ISODate;
 import org.fao.geonet.domain.Metadata;
 import org.fao.geonet.domain.MetadataType;
+import org.fao.geonet.domain.MetadataValidation;
 import org.fao.geonet.domain.Pair;
 import org.fao.geonet.exceptions.NoSchemaMatchesException;
 import org.fao.geonet.exceptions.SchemaMatchConflictException;
@@ -173,47 +174,22 @@ public class Aligner extends BaseAligner<SftpParams> {
     }
 
     /**
-     * Aligns a single harvested record: resolves its UUID collision state, validates it unless it
-     * is going to be skipped because of a UUID collision (see issue #9432), then inserts, updates
-     * or skips it according to the configured collision policy. A record that already exists from
-     * another source under the {@code SKIP} policy is counted as {@code uuidSkipped} without being
-     * validated (so an invalid colliding record does not end up as {@code doesNotValidate}).
+     * Aligns a single harvested record: inserts, updates or skips it according to the configured
+     * collision policy. Records are validated just before they are stored, so a record that already
+     * exists from another source under the {@code SKIP} policy is counted as {@code uuidSkipped}
+     * without being validated (see issue #9432).
      */
     void alignRecord(Element md, Collection<HarvestError> errors) throws Exception {
         String schema = metadataSchemaUtils.autodetectSchema(md, null);
         String uuid = metadataUtils.extractUUID(schema, md);
         String modified = metadataUtils.extractDateModified(schema, md);
 
-        // Resolve the existing record id once and reuse it for both the collision
-        // decision below and insertOrUpdate(), avoiding a second lookup (see #9432).
         String existingId = getExistingMetadataId(uuid);
 
-        // Resolve the UUID collision state before validating (see issue #9432): a record
-        // that already exists in the catalogue from another source and whose collision
-        // policy is SKIP must be skipped without validation. insertOrUpdate() still
-        // applies the SKIP action and counts it as uuidSkipped.
-        boolean collisionFromOtherSource = isCollisionFromOtherSource(existingId, uuid);
-
-        boolean valid = true;
-        if (!params.isSkippedByUuidCollision(collisionFromOtherSource)) {
-            try {
-                Integer groupIdVal = null;
-                if (StringUtils.isNotEmpty(params.getOwnerIdGroup())) {
-                    groupIdVal = getGroupOwner();
-                }
-
-                params.getValidate().validate(context.getBean(DataManager.class), context, md, groupIdVal);
-            } catch (Exception e) {
-                log.info("Ignoring invalid metadata with uuid " + uuid);
-                result.doesNotValidate++;
-                valid = false;
-            }
-        }
-
-        if (valid) {
-            RecordInfo ri = new RecordInfo(uuid, modified, schema, null);
-            insertOrUpdate(ri, md, existingId, errors);
-        }
+        // Records are validated in addMetadata / updatingLocalMetadata, once the XSL filter and translation
+        // are applied. A record skipped by the UUID collision policy is never validated (#9432).
+        RecordInfo ri = new RecordInfo(uuid, modified, schema, null);
+        insertOrUpdate(ri, md, existingId, errors);
     }
 
     /**
@@ -231,10 +207,7 @@ public class Aligner extends BaseAligner<SftpParams> {
 
     /**
      * Returns {@code true} when the record already exists in the catalogue from another source (it
-     * exists but does not belong to this harvester). Combined with the SKIP collision policy (see
-     * {@link AbstractParams#isSkippedByUuidCollision(boolean)}) this lets the record be skipped
-     * without validation (see issue #9432); {@link #insertOrUpdate} still applies the collision
-     * policy and updates the counters.
+     * exists but does not belong to this harvester).
      *
      * @param existingId the id of the existing record (see {@link #getExistingMetadataId}), or
      *                   {@code null} when it does not exist.
@@ -250,16 +223,18 @@ public class Aligner extends BaseAligner<SftpParams> {
                 //record doesn't exist (so it doesn't belong to this harvester)
                 log.debug("Adding record with uuid " + ri.uuid);
                 addMetadata(ri, md, ri.uuid);
-            } else if (localUuids.getID(ri.uuid) == null) {
+            } else if (isCollisionFromOtherSource(id, ri.uuid)) {
                 //Record does not belong to this harvester
                 result.datasetUuidExist++;
 
                 switch (params.getOverrideUuid()) {
                     case OVERRIDE:
-                        updateMetadata(ri, Integer.toString(metadataUtils.findOneByUuid(ri.uuid).getId()), md, true);
+                        boolean overridden = updateMetadata(ri, Integer.toString(metadataUtils.findOneByUuid(ri.uuid).getId()), md, true);
                         log.debug("Overriding record with uuid " + ri.uuid);
 
-                        if (params.isIfRecordExistAppendPrivileges()) {
+                        // Only touch privileges of a record from another source once it has actually been
+                        // overridden (not when it was rejected by validation or filtered out).
+                        if (overridden && params.isIfRecordExistAppendPrivileges()) {
                             addPrivileges(id, params.getPrivileges(), localGroups, context);
                             result.privilegesAppendedOnExistingRecord++;
                         }
@@ -337,6 +312,12 @@ public class Aligner extends BaseAligner<SftpParams> {
             md = translateMetadataContent(context, md, schema);
         }
 
+        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, md, schema, params, result);
+        if (validations == null) {
+            log.info("Ignoring invalid metadata with uuid " + ri.uuid);
+            return;
+        }
+
         //
         // insert metadata
         //
@@ -378,13 +359,19 @@ public class Aligner extends BaseAligner<SftpParams> {
 
         addPrivileges(id, params.getPrivileges(), localGroups, context);
 
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+
         metadataIndexer.indexMetadata(id, batchingIndexSubmitter, IndexingMode.full);
         result.addedMetadata++;
         idsForHarvestingResult.add(metadata.getId());
     }
 
-    private void updateMetadata(RecordInfo ri, String id, Element md, boolean force) throws Exception {
+    /**
+     * @return true if the local metadata was actually updated.
+     */
+    private boolean updateMetadata(RecordInfo ri, String id, Element md, boolean force) throws Exception {
         String date = localUuids.getChangeDate(ri.uuid);
+        boolean updated = false;
 
         if (date == null && !force) {
             log.debug("  - Skipped metadata managed by another harvesting node. uuid:" + ri.uuid + ", name:" + params.getName());
@@ -397,11 +384,13 @@ public class Aligner extends BaseAligner<SftpParams> {
                 if (updatingLocalMetadata(ri, id, md, force)) {
                     metadataIndexer.indexMetadata(id, batchingIndexSubmitter, IndexingMode.full);
                     result.updatedMetadata++;
+                    updated = true;
                 }
             }
         }
 
         idsForHarvestingResult.add(Integer.parseInt(id));
+        return updated;
     }
 
     @Transactional(value = Transactional.TxType.REQUIRES_NEW)
@@ -426,6 +415,12 @@ public class Aligner extends BaseAligner<SftpParams> {
             }
         }
 
+        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, md, schema, params, result);
+        if (validations == null) {
+            log.info("Ignoring invalid metadata with uuid " + ri.uuid);
+            return false;
+        }
+
         boolean validate = false;
         boolean ufo = false;
         String language = context.getLanguage();
@@ -447,6 +442,8 @@ public class Aligner extends BaseAligner<SftpParams> {
 
         metadata.getCategories().clear();
         addCategories(metadata, params.getCategories(), localCateg, context, null, true);
+
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
 
         return true;
     }
