@@ -3037,37 +3037,29 @@
    *
    * @description
    * Convert the element href attribute
-   * from /{node}/api/records/... to a link
+   * from /srv/api/records/... to a link
    * for the JS apps. This is usefull if
    * a formatter is loaded into the JS app
    * in order to have links to record to
    * open in current app.
    *
-   * Links to the default node (srv) and to the
-   * current portal (as detected by nodeDetector)
-   * are converted.
+   * Links to other portals (eg. /myportal/api/records/...)
+   * are not converted because the record may be filtered
+   * out of the portal search. The host is removed instead,
+   * so the link stays on the host the user is browsing.
    */
   module.directive("gnApiLink", [
-    "gnConfig",
-    function (gnConfig) {
-      var escapeRegExp = function (s) {
-        return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      };
+    function () {
       return {
         restrict: "A",
         link: function (scope, element, attrs) {
-          var href = $(element).attr("href") || "",
-            env = gnConfig.env || {},
-            nodes = [env.defaultNode || "srv"];
-          if (env.node && nodes.indexOf(env.node) === -1) {
-            nodes.push(env.node);
+          var href = $(element).attr("href") || "";
+          if (href.indexOf("/srv/api/records/") != -1) {
+            href = href.replace(/.*\/srv\/api\/records\//, "#/metadata/");
+          } else {
+            href = href.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]+(?=\/.*\/api\/records\/)/i, "");
           }
-          var apiPathRegExp = new RegExp(
-            ".*/(" + nodes.map(escapeRegExp).join("|") + ")/api/records/"
-          );
-          if (apiPathRegExp.test(href)) {
-            $(element).attr("href", href.replace(apiPathRegExp, "#/metadata/"));
-          }
+          $(element).attr("href", href);
         }
       };
     }
