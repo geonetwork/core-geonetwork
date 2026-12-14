@@ -38,6 +38,7 @@ import org.junit.Test;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 
 import javax.servlet.http.HttpServletRequest;
@@ -48,7 +49,9 @@ import jeeves.constants.Jeeves;
 import org.fao.geonet.kernel.BatchEditParameter;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import org.fao.geonet.api.processing.report.IProcessingReport;
@@ -204,5 +207,76 @@ public class BatchEditsApiTest {
         SimpleMetadataProcessingReport simpleReport = (SimpleMetadataProcessingReport) report;
         assertEquals(numRecords, simpleReport.getNumberOfRecordsWithErrors());
         assertEquals(numRecords, simpleReport.getNumberOfRecordsProcessed());
+    }
+
+    @Test
+    public void testFailedBatchIsReindexed() throws Exception {
+        when(schemaManager.getSchema(anyString())).thenThrow(new RuntimeException("Simulated schema failure"));
+
+        int numRecords = 150;
+        String[] uuids = new String[numRecords];
+        for (int i = 0; i < numRecords; i++) {
+            uuids[i] = "uuid-" + i;
+            AbstractMetadata record = mock(AbstractMetadata.class);
+            when(record.getId()).thenReturn(i);
+            MetadataDataInfo dataInfo = mock(MetadataDataInfo.class);
+            when(record.getDataInfo()).thenReturn(dataInfo);
+            when(dataInfo.getSchemaId()).thenReturn("iso19139");
+            when(metadataUtils.findOneByUuid(uuids[i])).thenReturn(record);
+        }
+        when(accessManager.isOwner(any(), anyString())).thenReturn(true);
+
+        // The first batch transaction ends up rollback-only, so the batch fails
+        TransactionStatus rollbackOnlyStatus = mock(TransactionStatus.class);
+        when(rollbackOnlyStatus.isRollbackOnly()).thenReturn(true);
+        when(transactionManager.getTransaction(any())).thenReturn(rollbackOnlyStatus);
+
+        BatchEditParameter[] edits = new BatchEditParameter[1];
+        edits[0] = new BatchEditParameter();
+        edits[0].setXpath("/root/element");
+        edits[0].setValue("value");
+
+        try {
+            api.batchEdit(uuids, null, false, edits, request);
+            fail("Expected the failed batch to stop processing");
+        } catch (IllegalStateException expected) {
+            // ok
+        }
+
+        // Only the first batch ran, and its records were reindexed after the rollback
+        verify(transactionManager, times(1)).getTransaction(any());
+        verify(dataManager, times(100)).indexMetadata(anyString(), eq(true));
+    }
+
+    @Test
+    public void testPreviewRunsInReadOnlyTransactions() throws Exception {
+        MetadataSchema metadataSchema = mock(MetadataSchema.class);
+        when(schemaManager.getSchema(anyString())).thenReturn(metadataSchema);
+        when(metadataSchema.getNamespaces()).thenReturn(new java.util.ArrayList<>());
+
+        int numRecords = 150;
+        String[] uuids = new String[numRecords];
+        for (int i = 0; i < numRecords; i++) {
+            uuids[i] = "uuid-" + i;
+            AbstractMetadata record = mock(AbstractMetadata.class);
+            when(record.getId()).thenReturn(i);
+            MetadataDataInfo dataInfo = mock(MetadataDataInfo.class);
+            when(record.getDataInfo()).thenReturn(dataInfo);
+            when(dataInfo.getSchemaId()).thenReturn("iso19139");
+            when(record.getXmlData(false)).thenReturn(new org.jdom.Element("root"));
+            when(metadataUtils.findOneByUuid(uuids[i])).thenReturn(record);
+        }
+        when(accessManager.isOwner(any(), anyString())).thenReturn(true);
+
+        BatchEditParameter[] edits = new BatchEditParameter[1];
+        edits[0] = new BatchEditParameter();
+        edits[0].setXpath("/root/element");
+        edits[0].setValue("value");
+
+        api.previewBatchEdit(uuids, null, null, edits, request);
+
+        verify(transactionManager, times(2)).getTransaction(argThat(TransactionDefinition::isReadOnly));
+        verify(transactionManager, never()).commit(any());
+        verify(transactionManager, times(2)).rollback(any());
     }
 }

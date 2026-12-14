@@ -266,7 +266,12 @@ public class XslProcessApi {
 
     @io.swagger.v3.oas.annotations.Operation(
         summary = "Apply a process to one or more records",
-        description = ApiParams.API_OP_NOTE_PROCESS)
+        description = ApiParams.API_OP_NOTE_PROCESS
+            + " Records are saved in batches of 100, each in its own transaction. An error on a single record "
+            + "is listed in the report and does not stop the process. If a whole batch fails (for example because of "
+            + "a database error), none of the changes in that batch are saved, the batches saved before it keep their "
+            + "changes, and the batches after it are not processed. In that case, the report may not reflect which "
+            + "records were actually updated.")
     @RequestMapping(
         value = "/{process:.+}",
         method = RequestMethod.POST,
@@ -411,13 +416,28 @@ public class XslProcessApi {
                         new RecordProcessingChangeEvent(id, userId, xmlBefore, xmlAfter, process).publish(appContext);
                     } catch (Exception e) {
                         // Isolate the failure to this record so the rest of the batch (and
-                        // subsequent batches) still get processed instead of being rolled back
-                        // or skipped, see BatchTransactionalProcessor.
+                        // subsequent batches) still get processed. If the error marked the
+                        // transaction rollback-only, BatchTransactionalProcessor still fails
+                        // the batch.
                         AbstractMetadata metadata = metadataUtils.findOne(id);
                         if (metadata != null) {
                             xslProcessingReport.addMetadataError(metadata, e);
                         } else {
                             xslProcessingReport.addMetadataError(id, uuid, false, false, e);
+                        }
+                    }
+                }
+            }, failedUuids -> {
+                // The failed batch may already be indexed with changes that were rolled back
+                if (index) {
+                    for (String uuid : failedUuids) {
+                        for (Integer id : metadataUtils.findAllIdsBy(MetadataSpecs.hasMetadataUuid(uuid))) {
+                            try {
+                                dm.indexMetadata(String.valueOf(id), true);
+                            } catch (Exception e) {
+                                Log.error("org.fao.geonet.services.metadata",
+                                    "Failed to reindex metadata with id:" + id + " after batch rollback", e);
+                            }
                         }
                     }
                 }

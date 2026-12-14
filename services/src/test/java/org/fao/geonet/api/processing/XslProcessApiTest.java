@@ -42,8 +42,10 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 public class XslProcessApiTest {
@@ -149,5 +151,44 @@ public class XslProcessApiTest {
 
         // Every failure is captured in the report rather than silently dropped.
         assertEquals(150, report.getNumberOfRecordsWithErrors());
+    }
+
+    @Test
+    public void testFailedBatchIsReindexed() throws Exception {
+        Set<String> records = Sets.newHashSet();
+        for (int i = 0; i < 150; i++) {
+            records.add("uuid-" + i);
+        }
+
+        String process = "test-process";
+        XsltMetadataProcessingReport report = new XsltMetadataProcessingReport(process);
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getParameterMap()).thenReturn(Collections.emptyMap());
+
+        AtomicInteger idSequence = new AtomicInteger(0);
+        when(metadataUtils.findAllIdsBy(any())).thenAnswer(invocation -> Collections.singletonList(idSequence.getAndIncrement()));
+        when(dataManager.getMetadata(any(), anyString(), anyBoolean(), anyBoolean(), anyBoolean()))
+            .thenThrow(new RuntimeException("Simulated failure fetching metadata"));
+
+        // The first batch transaction ends up rollback-only, so the batch fails
+        TransactionStatus rollbackOnlyStatus = mock(TransactionStatus.class);
+        when(rollbackOnlyStatus.isRollbackOnly()).thenReturn(true);
+        when(transactionManager.getTransaction(any())).thenReturn(rollbackOnlyStatus);
+
+        XslProcessApi.BatchXslMetadataReindexer reindexer = new XslProcessApi.BatchXslMetadataReindexer(
+            serviceContext, dataManager, records, process, mock(HttpSession.class), "http://localhost:8080/geonetwork",
+            report, request, true, true, 1
+        );
+
+        try {
+            reindexer.process("catalogue");
+            fail("Expected the failed batch to stop processing");
+        } catch (IllegalStateException expected) {
+            // ok
+        }
+
+        // Only the first batch ran, and its records were reindexed after the rollback
+        verify(transactionManager, times(1)).getTransaction(any());
+        verify(dataManager, times(100)).indexMetadata(anyString(), eq(true));
     }
 }
