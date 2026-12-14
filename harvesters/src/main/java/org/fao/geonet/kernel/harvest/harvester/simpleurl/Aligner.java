@@ -44,6 +44,7 @@ import org.fao.geonet.kernel.harvest.harvester.HarvestError;
 import org.fao.geonet.kernel.harvest.harvester.HarvestResult;
 import org.fao.geonet.kernel.harvest.harvester.UUIDMapper;
 import org.fao.geonet.kernel.search.IndexingMode;
+import org.fao.geonet.kernel.search.submission.batch.BatchingDeletionSubmitter;
 import org.fao.geonet.repository.OperationAllowedRepository;
 import org.jdom.Element;
 
@@ -132,7 +133,6 @@ public class Aligner extends BaseAligner<SimpleUrlParams> {
                         case OVERRIDE:
                             updateMetadata(e, Integer.toString(metadataUtils.findOneByUuid(e.getKey()).getId()), true);
                             log.debug("Overriding record with uuid " + e.getKey());
-                            result.updatedMetadata++;
                             break;
                         case RANDOM:
                             log.debug("Generating random uuid for remote record with uuid " + e.getKey());
@@ -178,15 +178,19 @@ public class Aligner extends BaseAligner<SimpleUrlParams> {
             return result;
         }
 
-        for (String uuid : localUuids.getUUIDs()) {
-            if (!records.contains(uuid)) {
-                String id = localUuids.getID(uuid);
-                log.debug("  - Removing old metadata with local id:" + id);
-                metadataManager.deleteMetadata(context, id);
-                result.locallyRemoved ++;
+        // localUuids could be unset in case of previous errors
+        if (localUuids != null) {
+            try (BatchingDeletionSubmitter submitter = new BatchingDeletionSubmitter()) {
+                for (String uuid : localUuids.getUUIDs()) {
+                    if (!records.contains(uuid)) {
+                        String id = localUuids.getID(uuid);
+                        log.debug("  - Removing old metadata with local id:" + id);
+                        metadataManager.deleteMetadata(context, id, submitter);
+                        result.locallyRemoved++;
+                    }
+                }
             }
         }
-        dataMan.forceIndexChanges();
 
         return result;
     }
@@ -249,13 +253,13 @@ public class Aligner extends BaseAligner<SimpleUrlParams> {
 
         addCategories(metadata, params.getCategories(), localCateg, context, null, false);
 
-        metadata = metadataManager.insertMetadata(context, metadata, xml, IndexingMode.none, false, UpdateDatestamp.NO, false, false);
+        metadata = metadataManager.insertMetadata(context, metadata, xml, IndexingMode.none, false, UpdateDatestamp.NO, false, batchingIndexSubmitter);
 
         String id = String.valueOf(metadata.getId());
 
         addPrivileges(id, params.getPrivileges(), localGroups, context);
 
-        metadataIndexer.indexMetadata(id, true, IndexingMode.full);
+        metadataIndexer.indexMetadata(id, batchingIndexSubmitter, IndexingMode.full);
         result.addedMetadata++;
     }
 
@@ -300,7 +304,7 @@ public class Aligner extends BaseAligner<SimpleUrlParams> {
         metadata.getCategories().clear();
         addCategories(metadata, params.getCategories(), localCateg, context, null, true);
 
-        metadataIndexer.indexMetadata(id, true, IndexingMode.full);
+        metadataIndexer.indexMetadata(id, batchingIndexSubmitter, IndexingMode.full);
         result.updatedMetadata++;
         return true;
     }

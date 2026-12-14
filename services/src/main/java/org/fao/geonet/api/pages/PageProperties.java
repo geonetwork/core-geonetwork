@@ -23,8 +23,14 @@ public class PageProperties implements Serializable {
     private String content;
     private String label;
     private String icon;
+    private String target;
+    private Integer windowWidth;
+    private Integer windowHeight;
     private Page.PageFormat format;
     private List<String> groups;
+    private boolean showOnNonApproved = true;
+    private boolean showOnApproved = true;
+    private boolean showWhenWorkflowDisabled = true;
     private Page page;
 
     public PageProperties() {
@@ -40,6 +46,12 @@ public class PageProperties implements Serializable {
         status = p.getStatus();
         label = p.getLabel();
         icon = p.getIcon();
+        target = p.getTarget();
+        windowWidth = p.getWindowWidth();
+        windowHeight = p.getWindowHeight();
+        showOnNonApproved = p.isShowOnNonApproved();
+        showOnApproved = p.isShowOnApproved();
+        showWhenWorkflowDisabled = p.isShowWhenWorkflowDisabled();
         if (CollectionUtils.isNotEmpty(p.getGroups())) {
             groups = new ArrayList<>();
             for (Group g : p.getGroups()) {
@@ -129,7 +141,55 @@ public class PageProperties implements Serializable {
         return groups;
     }
 
+    public String getTarget() {
+        return target;
+    }
+
+    public void setTarget(String target) {
+        this.target = target;
+    }
+
+    public Integer getWindowWidth() {
+        return windowWidth;
+    }
+
+    public void setWindowWidth(Integer windowWidth) {
+        this.windowWidth = windowWidth;
+    }
+
+    public Integer getWindowHeight() {
+        return windowHeight;
+    }
+
+    public void setWindowHeight(Integer windowHeight) {
+        this.windowHeight = windowHeight;
+    }
+
     public void setGroups(List<String> groups) {
         this.groups = groups;
+    }
+
+    public boolean isShowOnNonApproved() {
+        return showOnNonApproved;
+    }
+
+    public void setShowOnNonApproved(boolean showOnNonApproved) {
+        this.showOnNonApproved = showOnNonApproved;
+    }
+
+    public boolean isShowOnApproved() {
+        return showOnApproved;
+    }
+
+    public void setShowOnApproved(boolean showOnApproved) {
+        this.showOnApproved = showOnApproved;
+    }
+
+    public boolean isShowWhenWorkflowDisabled() {
+        return showWhenWorkflowDisabled;
+    }
+
+    public void setShowWhenWorkflowDisabled(boolean showWhenWorkflowDisabled) {
+        this.showWhenWorkflowDisabled = showWhenWorkflowDisabled;
     }
 }

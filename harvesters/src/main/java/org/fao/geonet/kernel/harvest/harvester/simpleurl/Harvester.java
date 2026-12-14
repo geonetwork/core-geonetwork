@@ -1,5 +1,5 @@
 //=============================================================================
-//===	Copyright (C) 2001-2025 Food and Agriculture Organization of the
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===	and United Nations Environment Programme (UNEP)
 //===
@@ -23,10 +23,17 @@
 
 package org.fao.geonet.kernel.harvest.harvester.simpleurl;
 
+import com.fasterxml.jackson.core.JsonPointer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ValueNode;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.io.CharStreams;
+import com.jayway.jsonpath.Configuration;
+import com.jayway.jsonpath.JsonPath;
+import com.jayway.jsonpath.spi.json.JacksonJsonNodeJsonProvider;
+import com.jayway.jsonpath.spi.mapper.JacksonMappingProvider;
 import jeeves.server.context.ServiceContext;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang.StringUtils;
@@ -52,6 +59,7 @@ import org.json.XML;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.client.ClientHttpResponse;
 
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.MalformedURLException;
 import java.net.URI;
@@ -60,6 +68,8 @@ import java.net.URL;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static org.fao.geonet.utils.Xml.isRDFLike;
 import static org.fao.geonet.utils.Xml.isXMLLike;
@@ -105,132 +115,275 @@ class Harvester implements IHarvester<HarvestResult> {
 
         String[] urlList = params.url.split("\n");
         boolean error = false;
-        Aligner aligner = new Aligner(cancelMonitor, context, params, log);
-        Set<String> listOfUuids = new HashSet<>();
+        try (Aligner aligner = new Aligner(cancelMonitor, context, params, log)) {
+            Set<String> listOfUuids = new HashSet<>();
 
-        for (String url : urlList) {
-            log.debug("Loading URL: " + url);
-            String content = retrieveUrl(url);
-            if (cancelMonitor.get()) {
-                return new HarvestResult();
-            }
-            log.debug("Response is: " + content);
-
-            int numberOfRecordsToHarvest = -1;
-
-            ObjectMapper objectMapper = new ObjectMapper();
-            JsonNode jsonObj = null;
-            Element xmlObj = null;
-            SimpleUrlResourceType type;
-
-            if (isRDFLike(content)) type = SimpleUrlResourceType.RDFXML;
-            else if (isXMLLike(content)) type = SimpleUrlResourceType.XML;
-            else type = SimpleUrlResourceType.JSON;
-
-            if (type == SimpleUrlResourceType.XML
-                || type == SimpleUrlResourceType.RDFXML) {
-                xmlObj = Xml.loadString(content, false);
-            } else {
-                jsonObj = objectMapper.readTree(content);
-            }
-
-            // TODO: Add page support for Hydra in RDFXML feeds ?
-            if (StringUtils.isNotEmpty(params.numberOfRecordPath)) {
-                try {
-                    if (type == SimpleUrlResourceType.XML) {
-                        Object element = Xml.selectSingle(xmlObj, params.numberOfRecordPath, xmlObj.getAdditionalNamespaces());
-                        if (element != null) {
-                            String s = getXmlElementTextValue(element);
-                            numberOfRecordsToHarvest = Integer.parseInt(s);
-                        }
-                    } else if (type == SimpleUrlResourceType.JSON) {
-                        numberOfRecordsToHarvest = jsonObj.at(params.numberOfRecordPath).asInt();
-                    }
-                    log.debug("Number of records to harvest: " + numberOfRecordsToHarvest);
-                } catch (Exception e) {
-                    errors.add(new HarvestError(context, e));
-                    log.error(String.format("Failed to extract total in response at path %s. Error is: %s",
-                        params.numberOfRecordPath, e.getMessage()));
+            for (String url : urlList) {
+                log.debug("Loading URL: " + url);
+                String content = retrieveUrl(url);
+                if (cancelMonitor.get()) {
+                    return new HarvestResult();
                 }
-            }
-            try {
-                List<String> listOfUrlForPages = buildListOfUrl(params, numberOfRecordsToHarvest);
-                for (int i = 0; i < listOfUrlForPages.size(); i++) {
-                    if (i != 0) {
-                        content = retrieveUrl(listOfUrlForPages.get(i));
+                log.debug("Response is: " + content);
+
+                int numberOfRecordsToHarvest = -1;
+
+                ObjectMapper objectMapper = new ObjectMapper();
+                JsonNode jsonObj = null;
+                Element xmlObj = null;
+                SimpleUrlResourceType type;
+
+                if (isRDFLike(content)) type = SimpleUrlResourceType.RDFXML;
+                else if (isXMLLike(content)) type = SimpleUrlResourceType.XML;
+                else type = SimpleUrlResourceType.JSON;
+
+                if (type == SimpleUrlResourceType.XML
+                    || type == SimpleUrlResourceType.RDFXML) {
+                    xmlObj = Xml.loadString(content, false);
+                } else {
+                    jsonObj = objectMapper.readTree(content);
+                }
+
+                // TODO: Add page support for Hydra in RDFXML feeds ?
+                if (StringUtils.isNotEmpty(params.numberOfRecordPath)) {
+                    try {
                         if (type == SimpleUrlResourceType.XML) {
-                            xmlObj = Xml.loadString(content, false);
-                        } else {
-                            jsonObj = objectMapper.readTree(content);
+                            Object element = Xml.selectSingle(xmlObj, params.numberOfRecordPath, xmlObj.getAdditionalNamespaces());
+                            if (element != null) {
+                                String s = getXmlElementTextValue(element);
+                                numberOfRecordsToHarvest = Integer.parseInt(s);
+                            }
+                        } else if (type == SimpleUrlResourceType.JSON) {
+                            numberOfRecordsToHarvest = jsonObj.at(params.numberOfRecordPath).asInt();
                         }
+                        log.debug("Number of records to harvest: " + numberOfRecordsToHarvest);
+                    } catch (Exception e) {
+                        errors.add(new HarvestError(context, e));
+                        log.error(String.format("Failed to extract total in response at path %s. Error is: %s",
+                            params.numberOfRecordPath, e.getMessage()));
                     }
-                    if (StringUtils.isNotEmpty(params.loopElement)
-                        || type == SimpleUrlResourceType.RDFXML) {
+                }
+                try {
+                    List<String> listOfUrlForPages = new ArrayList<>();
+
+                    boolean isCrawlerMode = StringUtils.isNotEmpty(params.urlCrawlerPath);
+
+                    if (isCrawlerMode) {
+                        if (type == SimpleUrlResourceType.XML
+                            || type == SimpleUrlResourceType.RDFXML) {
+                            listOfUrlForPages = findAllUrlsInXml(params.urlCrawlerPath, xmlObj);
+                        } else {
+                            listOfUrlForPages = findAllUrlsInJson(params.urlCrawlerPath, jsonObj);
+                        }
+                        // Resolve relative links and only follow URLs on the harvester's host.
+                        Set<String> sameOriginUrls = new LinkedHashSet<>();
+                        for (String crawledUrl : listOfUrlForPages) {
+                            String resolvedUrl = resolveCrawledUrl(url, crawledUrl);
+                            if (resolvedUrl != null && isSameOrigin(url, resolvedUrl)) {
+                                sameOriginUrls.add(resolvedUrl);
+                            } else {
+                                error = true;
+                                log.warning(String.format(
+                                    "Crawled URL %s skipped. Only URLs on the same host as %s are harvested.",
+                                    crawledUrl, url));
+                                errors.add(new HarvestError(context, new BadParameterEx(
+                                    "Crawled URL is not on the same host as the harvester URL", crawledUrl)));
+                            }
+                        }
+                        listOfUrlForPages = new ArrayList<>(sameOriginUrls);
+                        if (listOfUrlForPages.isEmpty()) {
+                            throw new IllegalStateException(String.format(
+                                "No URL found in %s using crawler path %s.", url, params.urlCrawlerPath));
+                        }
+                    } else if (StringUtils.isEmpty(params.pageSizeParam)) {
+                        listOfUrlForPages.add(url);
+                    } else {
+                        listOfUrlForPages = buildListOfUrl(params, numberOfRecordsToHarvest);
+                    }
+
+                    for (int i = 0; i < listOfUrlForPages.size(); i++) {
+                        if (cancelMonitor.get()) {
+                            return new HarvestResult();
+                        }
+
                         Map<String, Element> uuids = new HashMap<>();
                         try {
+                            if (i != 0 || isCrawlerMode) {
+                                content = retrieveUrl(listOfUrlForPages.get(i));
+                                if (type == SimpleUrlResourceType.XML
+                                    || type == SimpleUrlResourceType.RDFXML) {
+                                    xmlObj = Xml.loadString(content, false);
+                                } else {
+                                    jsonObj = objectMapper.readTree(content);
+                                }
+                            }
                             if (type == SimpleUrlResourceType.XML) {
                                 collectRecordsFromXml(xmlObj, uuids, aligner);
                             } else if (type == SimpleUrlResourceType.RDFXML) {
                                 collectRecordsFromRdf(xmlObj, uuids, aligner);
                             } else if (type == SimpleUrlResourceType.JSON) {
-                                collectRecordsFromJson(jsonObj, uuids, aligner);
+                                collectRecordsFromJson(jsonObj, listOfUrlForPages.get(i), uuids, aligner);
                             }
                             aligner.align(uuids, errors);
                             listOfUuids.addAll(uuids.keySet());
                         } catch (Exception e) {
+                            error = true;
                             errors.add(new HarvestError(this.context, e));
-                            log.error(String.format("Failed to collect record in response at path %s. Error is: %s",
-                                params.loopElement, e.getMessage()));
+                            log.error(String.format("Failed to collect records from %s at path %s. Error is: %s",
+                                listOfUrlForPages.get(i), params.loopElement, e.getMessage()));
                         }
                     }
+                } catch (Exception t) {
+                    error = true;
+                    log.error("Unknown error trying to harvest");
+                    log.error(t.getMessage());
+                    log.error(t);
+                    errors.add(new HarvestError(context, t));
+                } catch (Throwable t) {
+                    error = true;
+                    log.fatal("Something unknown and terrible happened while harvesting");
+                    log.fatal(t.getMessage());
+                    errors.add(new HarvestError(context, t));
                 }
-            } catch (Exception t) {
-                error = true;
-                log.error("Unknown error trying to harvest");
-                log.error(t.getMessage());
-                log.error(t);
-                errors.add(new HarvestError(context, t));
-            } catch (Throwable t) {
-                error = true;
-                log.fatal("Something unknown and terrible happened while harvesting");
-                log.fatal(t.getMessage());
-                errors.add(new HarvestError(context, t));
-            }
 
-            log.info("Total records processed in all searches :" + listOfUuids.size());
-            if (error) {
-                log.warning("Due to previous errors the align process has not been called");
+                log.info("Total records processed in all searches :" + listOfUuids.size());
             }
+            if (error) {
+                log.warning("Due to previous errors, removal of records no longer present in the source has been skipped");
+            } else {
+                aligner.cleanupRemovedRecords(listOfUuids);
+            }
+            return aligner.getResult();
         }
-        aligner.cleanupRemovedRecords(listOfUuids);
-        return aligner.getResult();
     }
 
     private void collectRecordsFromJson(JsonNode jsonObj,
+                                        String sourceUrl,
                                         Map<String, Element> uuids,
                                         Aligner aligner) {
-        JsonNode nodes = jsonObj.at(params.loopElement);
+        SimpleUrlPathMode mode = params.recordIdPathMode;
+        if (mode == null || mode == SimpleUrlPathMode.AUTO) {
+            mode = determineJsonPathMode(params.recordIdPath);
+        }
+
+        List<JsonNode> nodes = selectJsonRecords(jsonObj, mode, params.loopElement);
         log.debug(String.format("%d records found in JSON response.", nodes.size()));
 
-        nodes.forEach(jsonRecord -> {
+        Function<JsonNode, String> uuidExtractor;
+        if (mode == SimpleUrlPathMode.JSONPOINTER) {
+            uuidExtractor = buildJsonPointerExtractor();
+        } else if (mode == SimpleUrlPathMode.JSONPATH) {
+            uuidExtractor = buildJsonPathExtractor();
+        } else {
+            throw new IllegalStateException("Unsupported recordIdPathMode " + mode + " for JSON input!");
+        }
+
+        for (JsonNode jsonRecord : nodes) {
             String uuid = null;
             try {
-                uuid = this.extractUuidFromIdentifier(jsonRecord.at(params.recordIdPath).asText());
+                uuid = this.extractUuidFromIdentifier(uuidExtractor.apply(jsonRecord));
             } catch (Exception e) {
                 log.error(String.format("Failed to collect record UUID at path %s. Error is: %s",
-                    params.recordIdPath, e.getMessage()));
+                        params.recordIdPath, e.getMessage()));
             }
-            String apiUrlPath = params.url.split("\\?")[0];
+            String apiUrlPath = sourceUrl.split("\\?")[0];
+            // In crawler mode, ids (eg. OGC API process ids like 'hello-world') are only
+            // unique within one server. Combine with the document URL to get a stable
+            // UUID that does not collide with records from other harvesters.
+            if (uuid != null && StringUtils.isNotEmpty(params.urlCrawlerPath)) {
+                uuid = buildCrawledRecordUuid(apiUrlPath, uuid);
+            }
             try {
                 URL apiUrl = new URL(apiUrlPath);
-                String nodeUrl = new StringBuilder(apiUrl.getProtocol()).append("://").append(apiUrl.getAuthority()).toString();
+                String nodeUrl = apiUrl.getProtocol() + "://" + apiUrl.getAuthority();
                 Element xml = convertJsonRecordToXml(jsonRecord, uuid, apiUrlPath, nodeUrl);
                 uuids.put(uuid, xml);
             } catch (MalformedURLException e) {
                 errors.add(new HarvestError(this.context, e));
                 log.warning(String.format("Failed to parse JSON source URL. Error is: %s", e.getMessage()));
             }
-        });
+        }
+    }
+
+    @VisibleForTesting
+    SimpleUrlPathMode determineJsonPathMode(String pathExpression) {
+        if (StringUtils.isEmpty(pathExpression) || pathExpression.startsWith("/")) {
+            return SimpleUrlPathMode.JSONPOINTER;
+        }
+        if (pathExpression.startsWith("$")) {
+            return SimpleUrlPathMode.JSONPATH;
+        }
+
+        try {
+            JsonPointer.compile(pathExpression);
+            return SimpleUrlPathMode.JSONPOINTER;
+        } catch (IllegalArgumentException e) {
+            try {
+                JsonPath.compile(pathExpression);
+                return SimpleUrlPathMode.JSONPATH;
+            } catch (Exception e2) {
+                throw new IllegalStateException(String.format(
+                    "Path '%s' is neither a valid JSON Pointer nor JSON Path.", pathExpression), e2);
+            }
+        }
+    }
+
+    @VisibleForTesting
+    List<JsonNode> selectJsonRecords(JsonNode jsonObj, SimpleUrlPathMode mode, String loopPath) {
+        if (mode == SimpleUrlPathMode.JSONPOINTER) {
+            JsonPointer pointer = JsonPointer.compile(loopPath);
+            return toJsonNodeListFromIterableNode(jsonObj.at(pointer));
+        }
+
+        JsonPath path = JsonPath.compile(loopPath);
+        Configuration configuration = Configuration.defaultConfiguration()
+            .jsonProvider(new JacksonJsonNodeJsonProvider())
+            .mappingProvider(new JacksonMappingProvider());
+        JsonNode selected = path.read(jsonObj, configuration);
+
+        if (selected == null || selected.isNull() || selected.isMissingNode()) {
+            return Collections.emptyList();
+        }
+        if (selected instanceof ArrayNode) {
+            return toJsonNodeListFromIterableNode(selected);
+        }
+        return Collections.singletonList(selected);
+    }
+
+    private List<JsonNode> toJsonNodeListFromIterableNode(JsonNode node) {
+        if (node == null || node.isNull() || node.isMissingNode()) {
+            return Collections.emptyList();
+        }
+
+        List<JsonNode> result = new ArrayList<>();
+        node.forEach(result::add);
+        return result;
+    }
+
+    private Function<JsonNode, String> buildJsonPointerExtractor() {
+        JsonPointer pointer = JsonPointer.compile(params.recordIdPath);
+        return record -> record.at(pointer).asText();
+    }
+
+    private Function<JsonNode, String> buildJsonPathExtractor() {
+        JsonPath path = JsonPath.compile(params.recordIdPath);
+        Configuration configuration = Configuration.defaultConfiguration()
+                .jsonProvider(new JacksonJsonNodeJsonProvider())
+                .mappingProvider(new JacksonMappingProvider());
+        return record -> {
+            // as per RFC9535, the result of a JsonPath is always a nodelist,
+            // but that does not mean the result is always an array!
+            // The underlying library may return TextNodes directly depending on the path
+            JsonNode node = path.read(record, configuration);
+            if (node instanceof ArrayNode) {
+                // always return the first element
+                return node.get(0).asText();
+            } else if (node instanceof ValueNode) {
+                return node.asText();
+            } else {
+                throw new IllegalStateException("Json Path yielded unexpected node type: " + node.getClass());
+            }
+        };
     }
 
     private void collectRecordsFromRdf(Element xmlObj,
@@ -244,6 +397,18 @@ class Harvester implements IHarvester<HarvestResult> {
             log.error(String.format("Failed to find records in RDF graph. Error is: %s",
                 e.getMessage()));
         }
+
+        SimpleUrlPathMode mode = params.recordIdPathMode;
+        if (mode == null || mode == SimpleUrlPathMode.AUTO) {
+            // auto or unset means we choose XPATH
+            mode = SimpleUrlPathMode.XPATH;
+        }
+
+        if (mode != SimpleUrlPathMode.XPATH) {
+            // XML input -> only accept XML
+            throw new IllegalStateException("Unsupported recordIdPathMode " + mode + " for RDFXML input!");
+        }
+
         if (rdfNodes != null) {
             log.debug(String.format("%d records found in RDFXML response.", rdfNodes.size()));
 
@@ -270,6 +435,17 @@ class Harvester implements IHarvester<HarvestResult> {
         } catch (JDOMException e) {
             log.error(String.format("Failed to query records using %s. Error is: %s",
                 params.loopElement, e.getMessage()));
+        }
+
+        SimpleUrlPathMode mode = params.recordIdPathMode;
+        if (mode == null || mode == SimpleUrlPathMode.AUTO) {
+            // auto or unset means we choose XPATH
+            mode = SimpleUrlPathMode.XPATH;
+        }
+
+        if (mode != SimpleUrlPathMode.XPATH) {
+            // XML input -> only accept XML
+            throw new IllegalStateException("Unsupported recordIdPathMode " + mode + " for XML input!");
         }
 
         if (xmlNodes != null) {
@@ -309,13 +485,29 @@ class Harvester implements IHarvester<HarvestResult> {
         return uuid;
     }
 
+    private List<String> findAllUrlsInXml(String urlCrawlerPath, Element xmlObj) throws JDOMException {
+        List<String> urlList = new ArrayList<>();
+        for (Object node : Xml.selectNodes(xmlObj, urlCrawlerPath, xmlObj.getAdditionalNamespaces())) {
+            String url = getXmlElementTextValue(node);
+            if (url != null) {
+                urlList.add(url);
+            }
+        }
+        return urlList;
+    }
+
+    @VisibleForTesting
+    List<String> findAllUrlsInJson(String urlCrawlerPath, JsonNode jsonObj) {
+        List <String> urlList;
+        List<JsonNode> nodes = selectJsonRecords(jsonObj, determineJsonPathMode(urlCrawlerPath), urlCrawlerPath);
+        log.debug(String.format("%d URL found in JSON response.", nodes.size()));
+        urlList = nodes.stream().filter(JsonNode::isTextual).map(JsonNode::asText).collect(Collectors.toList());
+        return urlList;
+    }
+
     @VisibleForTesting
     protected List<String> buildListOfUrl(SimpleUrlParams params, int numberOfRecordsToHarvest) {
         List<String> urlList = new ArrayList<>();
-        if (StringUtils.isEmpty(params.pageSizeParam)) {
-            urlList.add(params.url);
-            return urlList;
-        }
 
         int numberOfRecordsPerPage = -1;
         final String pageSizeParamValue = params.url.replaceAll(".*[?&]" + params.pageSizeParam + "=([0-9]+).*", "$1");
@@ -412,7 +604,9 @@ class Harvester implements IHarvester<HarvestResult> {
 
         try {
             httpMethod = new HttpGet(createUrl(url));
-            if (params.getApiKey() != null && !params.getApiKey().trim().isEmpty()) {
+            // Only send the API key to the host(s) configured in the harvester URL.
+            if (params.getApiKey() != null && !params.getApiKey().trim().isEmpty()
+                && isConfiguredOrigin(url)) {
                 String headerName = (params.getApiKeyHeader() != null && !params.getApiKeyHeader().isBlank())
                     ? params.getApiKeyHeader()
                     : "Authorization";
@@ -422,6 +616,9 @@ class Harvester implements IHarvester<HarvestResult> {
             httpResponse = requestFactory.execute(httpMethod);
             int status = httpResponse.getRawStatusCode();
             Log.debug(LOGGER_NAME, "Request status code: " + status);
+            if (status < 200 || status >= 300) {
+                throw new IOException(String.format("Request to %s failed with status code %d", url, status));
+            }
             return CharStreams.toString(new InputStreamReader(httpResponse.getBody()));
         } finally {
             if (httpMethod != null) {
@@ -429,6 +626,54 @@ class Harvester implements IHarvester<HarvestResult> {
             }
             IOUtils.closeQuietly(httpResponse);
         }
+    }
+
+    private boolean isConfiguredOrigin(String url) {
+        return Arrays.stream(params.url.split("\n"))
+            .anyMatch(configuredUrl -> isSameOrigin(configuredUrl.trim(), url));
+    }
+
+    @VisibleForTesting
+    static String buildCrawledRecordUuid(String apiUrlPath, String id) {
+        return Sha1Encoder.encodeString(apiUrlPath + "#" + id);
+    }
+
+    /**
+     * Resolve a crawled link against the URL of the document it was found in.
+     * Absolute links are returned unchanged. Returns null for an invalid link.
+     */
+    @VisibleForTesting
+    static String resolveCrawledUrl(String documentUrl, String href) {
+        try {
+            return URI.create(documentUrl.trim()).resolve(href.trim()).toString();
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Check that both URLs have the same scheme, host and port.
+     */
+    @VisibleForTesting
+    static boolean isSameOrigin(String referenceUrl, String url) {
+        try {
+            URI reference = new URI(referenceUrl.trim());
+            URI candidate = new URI(url.trim());
+            return reference.getScheme() != null
+                && reference.getHost() != null
+                && reference.getScheme().equalsIgnoreCase(candidate.getScheme())
+                && reference.getHost().equalsIgnoreCase(candidate.getHost())
+                && getPort(reference) == getPort(candidate);
+        } catch (URISyntaxException | NullPointerException e) {
+            return false;
+        }
+    }
+
+    private static int getPort(URI uri) {
+        if (uri.getPort() != -1) {
+            return uri.getPort();
+        }
+        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
     }
 
     private URI createUrl(String jsonUrl) throws URISyntaxException {

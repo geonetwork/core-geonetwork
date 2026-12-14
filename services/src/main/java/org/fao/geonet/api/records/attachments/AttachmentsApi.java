@@ -41,11 +41,16 @@ import org.apache.commons.codec.digest.DigestUtils;
 import org.fao.geonet.ApplicationContextHolder;
 import org.fao.geonet.api.ApiParams;
 import org.fao.geonet.api.ApiUtils;
+import org.fao.geonet.domain.AbstractMetadata;
 import org.fao.geonet.domain.MetadataResource;
 import org.fao.geonet.domain.MetadataResourceVisibility;
 import org.fao.geonet.domain.MetadataResourceVisibilityConverter;
 import org.fao.geonet.events.history.AttachmentAddedEvent;
 import org.fao.geonet.events.history.AttachmentDeletedEvent;
+import org.fao.geonet.kernel.datamanager.IMetadataIndexer;
+import org.fao.geonet.kernel.datamanager.IMetadataManager;
+import org.fao.geonet.kernel.search.IndexingMode;
+import org.fao.geonet.kernel.search.submission.DirectIndexSubmitter;
 import org.fao.geonet.kernel.setting.SettingManager;
 import org.fao.geonet.kernel.setting.Settings;
 import org.fao.geonet.util.FileMimetypeChecker;
@@ -96,16 +101,34 @@ public class AttachmentsApi {
     private final ApplicationContext appContext = ApplicationContextHolder.get();
     private Store store;
 
-    @Autowired
-    FileMimetypeChecker fileMimetypeChecker;
-    @Autowired
-    SettingManager settingManager;
+    private FileMimetypeChecker fileMimetypeChecker;
+    private SettingManager settingManager;
+    private IMetadataManager metadataManager;
+    private IMetadataIndexer metadataIndexer;
 
     public AttachmentsApi() {
     }
 
     public AttachmentsApi(Store store) {
         this.store = store;
+    }
+
+    public AttachmentsApi(Store store, IMetadataManager metadataManager, IMetadataIndexer metadataIndexer) {
+        this.store = store;
+        this.metadataManager = metadataManager;
+        this.metadataIndexer = metadataIndexer;
+    }
+
+    @Autowired
+    public AttachmentsApi(
+        FileMimetypeChecker fileMimetypeChecker,
+        SettingManager settingManager,
+        IMetadataManager metadataManager,
+        IMetadataIndexer metadataIndexer) {
+        this.fileMimetypeChecker = fileMimetypeChecker;
+        this.settingManager = settingManager;
+        this.metadataManager = metadataManager;
+        this.metadataIndexer = metadataIndexer;
     }
 
     /**
@@ -277,15 +300,35 @@ public class AttachmentsApi {
         long fileSize = resourceMetadata.getSize();
         MediaType fileMediaType = MediaType.parseMediaType(getFileContentType(fileName));
         String fileETag = "\"" + DigestUtils.md5Hex(fileName + fileSize + resourceMetadata.getVersion() + fileLastModifiedDate) + "\"";
+        boolean resizeImage = fileMediaType.getType().equals("image") && size != null;
+        if (resizeImage && (size < MIN_IMAGE_SIZE || size > MAX_IMAGE_SIZE)) {
+            throw new IllegalArgumentException(String.format(
+                "Image can only be resized from %d to %d. You requested %d.",
+                MIN_IMAGE_SIZE, MAX_IMAGE_SIZE, size));
+        }
+        // Resized images have their own ETag, computed before the conditional check so revalidation can return 304.
+        // Weak: the PNG is regenerated per request and its bytes may differ.
+        String eTag = resizeImage ? "W/\"" + DigestUtils.md5Hex(fileETag + size) + "\"" : fileETag;
 
         // Set common headers
         response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noCache().getHeaderValue());
         response.setDateHeader(HttpHeaders.LAST_MODIFIED, fileLastModifiedDate);
-        response.setHeader(HttpHeaders.ETAG, fileETag);
-        response.setHeader(HttpHeaders.ACCEPT_RANGES, "bytes");
+        response.setHeader(HttpHeaders.ETAG, eTag);
+        if (!resizeImage) {
+            // Ranges apply to the stored file only, a resized image is always sent whole
+            response.setHeader(HttpHeaders.ACCEPT_RANGES, "bytes");
+        }
 
         // Check if the request is not modified based on ETag or Last-Modified
-        if (new ServletWebRequest(request, response).checkNotModified(fileETag, fileLastModifiedDate)) {
+        if (new ServletWebRequest(request, response).checkNotModified(eTag, fileLastModifiedDate)) {
+            return;
+        }
+
+        // If the resource is an image and a size is requested, resize the image and return it
+        if (resizeImage) {
+            try (Store.ResourceHolder resourceHolder = store.getResource(context, metadataUuid, resourceId, approved)) {
+                serveResizedImage(resourceHolder.getResource(), fileName, size, response);
+            }
             return;
         }
 
@@ -329,14 +372,6 @@ public class AttachmentsApi {
             }
         }
 
-        // If the resource is an image and a size is requested, resize the image and return it
-        if (fileMediaType.getType().equals("image") && size != null) {
-            try (Store.ResourceHolder resourceHolder = store.getResource(context, metadataUuid, resourceId, approved)) {
-                serveResizedImage(resourceHolder.getResource(), fileName, fileETag, size, response);
-            }
-            return;
-        }
-
         // Set headers for downloads
         response.setContentType(fileMediaType.toString());
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(fileName).build().toString());
@@ -365,9 +400,9 @@ public class AttachmentsApi {
     }
 
 
-    @io.swagger.v3.oas.annotations.Operation(summary = "Update the metadata resource visibility")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Update the metadata resource visibility and/or the resource name")
     @PreAuthorize("hasAuthority('Editor')")
-    @ApiResponses(value = {@ApiResponse(responseCode = "201", description = "Attachment visibility updated."),
+    @ApiResponses(value = {@ApiResponse(responseCode = "201", description = "Attachment updated."),
         @ApiResponse(responseCode = "403", description = ApiParams.API_RESPONSE_NOT_ALLOWED_CAN_EDIT)})
     @RequestMapping(value = "/{resourceId:.+}", method = RequestMethod.PATCH, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(value = HttpStatus.CREATED)
@@ -375,11 +410,35 @@ public class AttachmentsApi {
     public MetadataResource patchResource(
         @Parameter(description = "The metadata UUID", required = true, example = "43d7c186-2187-4bcd-8843-41e575a5ef56") @PathVariable String metadataUuid,
         @Parameter(description = "The resource identifier (ie. filename)", required = true) @PathVariable String resourceId,
-        @Parameter(description = "The visibility", required = true, example = "public") @RequestParam(required = true) MetadataResourceVisibility visibility,
+        @Parameter(description = "The visibility", example = "public") @RequestParam(required = false) MetadataResourceVisibility visibility,
+        @Parameter(description = "The new resource name") @RequestParam(required = false) String newResourceName,
         @Parameter(description = "Use approved version or not", example = "true") @RequestParam(required = false, defaultValue = "false") Boolean approved,
         @Parameter(hidden = true) HttpServletRequest request) throws Exception {
         ServiceContext context = ApiUtils.createServiceContext(request);
-        return store.patchResourceStatus(context, metadataUuid, resourceId, visibility, approved);
+
+        AbstractMetadata metadata = ApiUtils.canViewRecord(metadataUuid, request);
+
+        if (visibility == null && newResourceName == null) {
+            throw new IllegalArgumentException("Either visibility or new resource name must be provided.");
+        }
+
+        MetadataResource metadataResource = null;
+        if (newResourceName != null) {
+            MetadataResource previousResource = store.getResourceMetadata(context, metadataUuid, resourceId, approved);
+            metadataResource = store.renameResource(context, metadataUuid, resourceId, newResourceName, approved);
+
+            if (previousResource != null && metadataResource != null && metadata != null && metadata.getData() != null) {
+                // Update the metadata references to the resource
+                metadata.setData(metadata.getData().replace(previousResource.getUrl(), metadataResource.getUrl()));
+                metadataManager.save(metadata);
+                metadataIndexer.indexMetadata(String.valueOf(metadata.getId()), DirectIndexSubmitter.INSTANCE, IndexingMode.full);
+            }
+            resourceId = newResourceName;
+        }
+        if (visibility != null) {
+            metadataResource = store.patchResourceStatus(context, metadataUuid, resourceId, visibility, approved);
+        }
+        return metadataResource;
     }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "Delete a metadata resource")
@@ -406,26 +465,19 @@ public class AttachmentsApi {
     }
 
     /**
-     * Serves a resized image in PNG format.
+     * Serves a resized image in PNG format. The caller validates the size and
+     * sets the ETag and Last-Modified headers.
      *
      * @param resource Resource representing the original image
      * @param originalImageName Original filename of the image
-     * @param originalETag Original resource ETag used to generate resized image ETag
      * @param size Desired size for the resized image (in pixels)
      * @param response Current HTTP response
      * @throws IOException If an I/O error occurs while reading or writing the image
      */
     private void serveResizedImage(Resource resource,
                                    String originalImageName,
-                                   String originalETag,
                                    int size,
                                    HttpServletResponse response) throws IOException {
-        if (size < MIN_IMAGE_SIZE || size > MAX_IMAGE_SIZE) {
-            throw new IllegalArgumentException(String.format(
-                "Image can only be resized from %d to %d. You requested %d.",
-                MIN_IMAGE_SIZE, MAX_IMAGE_SIZE, size));
-        }
-
         try (InputStream inputStream = resource.getInputStream()) {
             // Resize the image
             BufferedImage resizedImage = ImageUtil.resize(ImageIO.read(inputStream), size);
@@ -442,10 +494,6 @@ public class AttachmentsApi {
             response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
                 ContentDisposition.attachment().filename(pngFilename).build().toString());
             response.setContentLength(outputStream.size());
-            response.setDateHeader(HttpHeaders.LAST_MODIFIED, System.currentTimeMillis());
-
-            // Generate a new ETag based on the original ETag and the size
-            response.setHeader(HttpHeaders.ETAG, "\"" + DigestUtils.md5Hex(originalETag + size) + "\"");
 
             OutputStream servletOutput = response.getOutputStream();
             outputStream.writeTo(servletOutput);

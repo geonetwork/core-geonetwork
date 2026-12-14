@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2001-2016 Food and Agriculture Organization of the
+ * Copyright (C) 2001-2026 Food and Agriculture Organization of the
  * United Nations (FAO-UN), United Nations World Food Programme (WFP)
  * and United Nations Environment Programme (UNEP)
  *
@@ -44,6 +44,7 @@ import org.fao.geonet.kernel.harvest.harvester.CategoryMapper;
 import org.fao.geonet.kernel.harvest.harvester.GroupMapper;
 import org.fao.geonet.kernel.harvest.harvester.HarvestResult;
 import org.fao.geonet.kernel.harvest.harvester.csw.Aligner;
+import org.fao.geonet.kernel.mef.Importer;
 import org.fao.geonet.kernel.mef.MEFLib;
 import org.fao.geonet.repository.MetadataRepository;
 import org.fao.geonet.repository.Updater;
@@ -72,7 +73,7 @@ import static org.fao.geonet.kernel.HarvestValidationEnum.NOVALIDATION;
 /**
  * @author Jesse on 11/6/2014.
  */
-class LocalFsHarvesterFileVisitor extends SimpleFileVisitor<Path> {
+class LocalFsHarvesterFileVisitor extends SimpleFileVisitor<Path> implements AutoCloseable {
 
     private final LocalFilesystemParams params;
     private final DataManager dataMan;
@@ -253,7 +254,7 @@ class LocalFsHarvesterFileVisitor extends SimpleFileVisitor<Path> {
         processXmlData(file, xml);
     }
 
-    private void processXmlData(Path file, Element rawXml) throws Exception {
+    void processXmlData(Path file, Element rawXml) throws Exception {
         Path filePath = file.toAbsolutePath().normalize();
 
         Element xml = rawXml;
@@ -275,62 +276,68 @@ class LocalFsHarvesterFileVisitor extends SimpleFileVisitor<Path> {
             return;
         }
 
-        try {
-            Integer groupIdVal = null;
-            if (StringUtils.isNotEmpty(params.getOwnerIdGroup())) {
-                groupIdVal = Integer.parseInt(params.getOwnerIdGroup());
-            }
-
-            params.getValidate().validate(dataMan, context, xml, groupIdVal);
-        } catch (Exception e) {
-            harvester.getLogger().error("Cannot validate XML from file {}, ignoring. Error was: {}", filePath, e.getMessage());
-            result.doesNotValidate++;
-            return;
-        }
-
         String uuid = getUuidFromFile(xml, filePath, schema);
         if (StringUtils.isEmpty(uuid)) {
             result.badFormat++;
             return;
         }
 
+        String id = dataMan.getMetadataId(uuid);
+
+        // Resolve the UUID collision state before validating (see issue #9432): a record that
+        // already exists and belongs to another source and whose collision policy is SKIP must be
+        // counted as skipped without being validated. Validate only when the record will actually
+        // be inserted or updated; the SKIP case is handled in the collision switch below.
+        final AbstractMetadata existingMetadata = (id != null) ? repo.findOne(id) : null;
+        boolean collisionFromOtherSource = existingMetadata != null
+            && !params.getUuid().equals(existingMetadata.getHarvestInfo().getUuid());
+
+        if (!params.isSkippedByUuidCollision(collisionFromOtherSource)) {
+            try {
+                Integer groupIdVal = null;
+                if (StringUtils.isNotEmpty(params.getOwnerIdGroup())) {
+                    groupIdVal = Integer.parseInt(params.getOwnerIdGroup());
+                }
+
+                params.getValidate().validate(dataMan, context, xml, groupIdVal);
+            } catch (Exception e) {
+                harvester.getLogger().error("Cannot validate XML from file {}, ignoring. Error was: {}", filePath, e.getMessage());
+                result.doesNotValidate++;
+                return;
+            }
+        }
+
         Aligner.applyBatchEdits(uuid, xml, schema, params.getBatchEdits(), context, null);
 
-        String id = dataMan.getMetadataId(uuid);
         if (id == null) {
             String createDate = getCreateDate(file, xml, schema, uuid);
 
             id = addMetadata(xml, schema, uuid, createDate);
-        } else {
-            final AbstractMetadata metadata = repo.findOne(id);
-            if (!params.getUuid().equals(metadata.getHarvestInfo().getUuid())) {
-                // Metadata exists and belongs to another source (local node or other harvester)
-                switch (params.getOverrideUuid()) {
-                    case OVERRIDE:
-                        updateMetadata(file, filePath, xml, schema, id, metadata, true);
-                        break;
-                    case RANDOM:
-                        harvester.getLogger().debug("Generating random uuid for remote record with uuid " + metadata.getUuid());
-                        String createDate = getCreateDate(file, xml, schema, uuid);
-                        String newUuid = UUID.randomUUID().toString();
-                        id = addMetadata(xml, schema, newUuid, createDate);
+        } else if (collisionFromOtherSource) {
+            // Metadata exists and belongs to another source (local node or other harvester)
+            switch (params.getOverrideUuid()) {
+                case OVERRIDE:
+                    updateMetadata(file, filePath, xml, schema, id, existingMetadata, true);
+                    break;
+                case RANDOM:
+                    harvester.getLogger().debug("Generating random uuid for remote record with uuid " + existingMetadata.getUuid());
+                    String createDate = getCreateDate(file, xml, schema, uuid);
+                    String newUuid = UUID.randomUUID().toString();
+                    id = addMetadata(xml, schema, newUuid, createDate);
 
-                        break;
-                    case SKIP:
-                        harvester.getLogger().info("Skipping record with uuid " + metadata.getUuid());
-                        result.uuidSkipped++;
-                        result.unchangedMetadata++;
+                    break;
+                case SKIP:
+                    harvester.getLogger().info("Skipping record with uuid " + existingMetadata.getUuid());
+                    result.uuidSkipped++;
+                    result.unchangedMetadata++;
 
-                        break;
-                    default:
-                        // Do nothing
-                        break;
-                }
-            } else {
-                //record exists and belongs to this harvester
-                updateMetadata(file, filePath, xml, schema, id, metadata, false);
+                    break;
+                default:
+                    break;
             }
-
+        } else {
+            //record exists and belongs to this harvester
+            updateMetadata(file, filePath, xml, schema, id, existingMetadata, false);
         }
         listOfRecords.add(Integer.valueOf(id));
     }
@@ -423,30 +430,36 @@ class LocalFsHarvesterFileVisitor extends SimpleFileVisitor<Path> {
             }
 
 
-            List<String> ids = MEFLib.doImport(
-                fileType,
-                uuidAction,
-                style,
-                params.getUuid(),
-                isTemplate,
-                Iterables.toArray(params.getCategories(), String.class),
-                params.getOwnerIdGroup(),
-                params.getValidate() != NOVALIDATION,
-                false, context, file);
-            for (String id : ids) {
-                harvester.getLogger().debug(String.format("Metadata imported from MEF: %s", id));
-                context.getBean(MetadataRepository.class).update(Integer.valueOf(id), new Updater<Metadata>() {
-                    @Override
-                    public void apply(@Nonnull final Metadata metadata) {
-                        metadata.getHarvestInfo().setHarvested(true);
-                        metadata.getHarvestInfo().setUuid(params.getUuid());
-                        metadata.getSourceInfo().setOwner(aligner.getOwner());
-                    }
-                });
-                aligner.addPrivileges(id, params.getPrivileges(), localGroups, context);
-                listOfRecordsToIndex.add(Integer.valueOf(id));
-                listOfRecords.add(Integer.valueOf(id));
-                result.addedMetadata++;
+            // Records stored before a failure in a multi-record MEF must still be marked as harvested,
+            // so the ids are collected in a list that is processed even if the import throws.
+            List<String> ids = new ArrayList<>();
+            try {
+                Importer.doImport(
+                    fileType,
+                    uuidAction,
+                    style,
+                    params.getUuid(),
+                    isTemplate,
+                    Iterables.toArray(params.getCategories(), String.class),
+                    params.getOwnerIdGroup(),
+                    params.getValidate() != NOVALIDATION,
+                    false, context, file, ids);
+            } finally {
+                for (String id : ids) {
+                    harvester.getLogger().debug(String.format("Metadata imported from MEF: %s", id));
+                    context.getBean(MetadataRepository.class).update(Integer.valueOf(id), new Updater<Metadata>() {
+                        @Override
+                        public void apply(@Nonnull final Metadata metadata) {
+                            metadata.getHarvestInfo().setHarvested(true);
+                            metadata.getHarvestInfo().setUuid(params.getUuid());
+                            metadata.getSourceInfo().setOwner(aligner.getOwner());
+                        }
+                    });
+                    aligner.addPrivileges(id, params.getPrivileges(), localGroups, context);
+                    listOfRecordsToIndex.add(Integer.valueOf(id));
+                    listOfRecords.add(Integer.valueOf(id));
+                    result.addedMetadata++;
+                }
             }
         } catch (Exception e) {
             harvester.getLogger().error("Error retrieving MEF from file {}, ignoring", filePath);
@@ -502,5 +515,10 @@ class LocalFsHarvesterFileVisitor extends SimpleFileVisitor<Path> {
 
     public Set<Integer> getListOfRecordsToIndex() {
         return listOfRecordsToIndex;
+    }
+
+    @Override
+    public void close() throws Exception {
+        this.aligner.close();
     }
 }

@@ -45,6 +45,7 @@ import org.fao.geonet.kernel.SchemaManager;
 import org.fao.geonet.kernel.UpdateDatestamp;
 import org.fao.geonet.kernel.datamanager.IMetadataManager;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
+import org.fao.geonet.kernel.search.submission.DirectIndexSubmitter;
 import org.fao.geonet.kernel.setting.SettingManager;
 import org.fao.geonet.repository.specification.MetadataSpecs;
 import org.fao.geonet.utils.Diff;
@@ -433,7 +434,7 @@ public class XslProcessApi {
                     for (String uuid : failedUuids) {
                         for (Integer id : metadataUtils.findAllIdsBy(MetadataSpecs.hasMetadataUuid(uuid))) {
                             try {
-                                dm.indexMetadata(String.valueOf(id), true);
+                                dm.indexMetadata(String.valueOf(id), DirectIndexSubmitter.INSTANCE);
                             } catch (Exception e) {
                                 Log.error("org.fao.geonet.services.metadata",
                                     "Failed to reindex metadata with id:" + id + " after batch rollback", e);

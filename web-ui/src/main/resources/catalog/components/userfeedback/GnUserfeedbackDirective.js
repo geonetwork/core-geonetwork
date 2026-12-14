@@ -235,7 +235,6 @@
               var m = new Metadata(md);
               scope.metatdataUUID = m.uuid;
               scope.metatdataTitle = m.resourceTitle;
-              scope.userName = $rootScope.user.username;
             }
           }
 
@@ -253,14 +252,19 @@
             }
           });
 
-          scope.$watch("userName", function (newValue, oldValue) {
-            if (newValue) {
-              scope.loggedIn = true;
-              scope.authorNameValue = newValue;
-            } else {
-              scope.loggedIn = false;
+          // Follow the signed-in user, which may load after the directive starts
+          scope.$watch(
+            function () {
+              return $rootScope.user && $rootScope.user.username;
+            },
+            function (newValue) {
+              scope.userName = newValue;
+              scope.loggedIn = !!newValue;
+              if (newValue) {
+                scope.authorNameValue = newValue;
+              }
             }
-          });
+          );
 
           scope.initPopup = function () {
             scope.fullCommentsList = [];
@@ -270,6 +274,10 @@
               .loadComments(scope.metatdataUUID, -1)
               .then(function (response) {
                 scope.fullCommentsList = response.data;
+                // Close the dialog when the last feedback is removed
+                if (scope.fullCommentsList.length === 0) {
+                  $("#gn-userfeedback-allcomments").modal("hide");
+                }
               });
             gnUserfeedbackService
               .loadRating(scope.metatdataUUID)

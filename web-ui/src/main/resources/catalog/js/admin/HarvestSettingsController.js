@@ -674,9 +674,11 @@
           defaultValues: {
             loopElement: "",
             numberOfRecordPath: "",
+            urlCrawlerPath: "",
             pageSizeParam: "",
             pageFromParam: "",
             recordIdPath: "",
+            recordIdPathMode: "",
             toISOConversion: "schema:iso19115-3.2018:convert/fromSPARQL-DCAT"
           }
         },
@@ -684,9 +686,11 @@
           defaultValues: {
             loopElement: "/datasets",
             numberOfRecordPath: "/total_count",
+            urlCrawlerPath: "",
             pageSizeParam: "limit",
             pageFromParam: "offset",
             recordIdPath: "/dataset/dataset_id",
+            recordIdPathMode: "jsonpointer",
             toISOConversion: "schema:iso19115-3.2018:convert/fromJsonOpenDataSoft"
           }
         },
@@ -694,19 +698,34 @@
           defaultValues: {
             loopElement: "/collections",
             numberOfRecordPath: "",
+            urlCrawlerPath: "",
             pageSizeParam: "limit",
             pageFromParam: "page",
             recordIdPath: "/id",
+            recordIdPathMode: "jsonpointer",
             toISOConversion: "schema:iso19115-3.2018:convert/stac-to-iso19115-3"
+          }
+        },
+        "OGC API Processes": {
+          defaultValues: {
+            loopElement: "$",
+            numberOfRecordPath: "",
+            urlCrawlerPath: "$.processes[*].links[?(@.rel=='self')].href",
+            pageSizeParam: "",
+            pageFromParam: "",
+            recordIdPath: "$.id",
+            toISOConversion: "schema:iso19115-3.2018:convert/fromOGCAPIProcesses"
           }
         },
         "XML (ISO19115-3)": {
           defaultValues: {
             loopElement: ".",
             numberOfRecordPath: "",
+            urlCrawlerPath: "",
             pageSizeParam: "",
             pageFromParam: "",
             recordIdPath: "mdb:metadataIdentifier/*/mcc:code/*/text()",
+            recordIdPathMode: "xpath",
             toISOConversion: ""
           }
         },
@@ -714,9 +733,11 @@
           defaultValues: {
             loopElement: ".//csw:SearchResults/*",
             numberOfRecordPath: "",
+            urlCrawlerPath: "",
             pageSizeParam: "",
             pageFromParam: "",
             recordIdPath: "gmd:fileIdentifier/*/text()",
+            recordIdPathMode: "xpath",
             toISOConversion: ""
           }
         }
@@ -1160,21 +1181,6 @@
         ) {
           wfsGetFeatureXSLT();
           loadHarvesterTemplates();
-        }
-      });
-
-      // Z3950 GetFeature harvester
-      $scope.harvesterZ3950repositories = null;
-      var loadHarvesterZ3950Repositories = function () {
-        $http
-          .get("info?_content_type=json&type=z3950repositories", { cache: true })
-          .then(function (response) {
-            $scope.harvesterZ3950repositories = response.data.z3950repositories;
-          });
-      };
-      $scope.$watch("harvesterSelected.site.repositories", function () {
-        if ($scope.harvesterSelected && $scope.harvesterSelected["@type"] === "z3950") {
-          loadHarvesterZ3950Repositories();
         }
       });
 

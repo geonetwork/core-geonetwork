@@ -28,6 +28,7 @@ import org.fao.geonet.ApplicationContextHolder;
 import org.fao.geonet.api.processing.report.XsltMetadataProcessingReport;
 import org.fao.geonet.kernel.DataManager;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
+import org.fao.geonet.kernel.search.submission.DirectIndexSubmitter;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -189,6 +190,6 @@ public class XslProcessApiTest {
 
         // Only the first batch ran, and its records were reindexed after the rollback
         verify(transactionManager, times(1)).getTransaction(any());
-        verify(dataManager, times(100)).indexMetadata(anyString(), eq(true));
+        verify(dataManager, times(100)).indexMetadata(anyString(), DirectIndexSubmitter.INSTANCE);
     }
 }

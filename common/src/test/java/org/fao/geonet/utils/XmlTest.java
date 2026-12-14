@@ -32,12 +32,14 @@ import org.fao.geonet.SystemInfo;
 import org.fao.geonet.utils.debug.OpenResourceTracker;
 import org.jdom.Attribute;
 import org.jdom.Element;
+import org.jdom.JDOMException;
 import org.jdom.Namespace;
 import org.jdom.Text;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.springframework.context.support.GenericApplicationContext;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintWriter;
@@ -50,6 +52,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 
@@ -101,6 +104,64 @@ public class XmlTest {
         final InputStream resourceAsStream = XmlTest.class.getResourceAsStream("xmltest/sampleXml.xml");
         Element element = Xml.loadStream(resourceAsStream);
         assertSampleXml(element);
+    }
+
+    private static Element loadStream(String xml) throws Exception {
+        return Xml.loadStream(new ByteArrayInputStream(xml.getBytes(Constants.CHARSET)));
+    }
+
+    private static Path createSecretFile() throws IOException {
+        Path secret = Files.createTempFile("xmltest-secret", ".txt");
+        secret.toFile().deleteOnExit();
+        Files.write(secret, "SECRET".getBytes(Constants.CHARSET));
+        return secret;
+    }
+
+    @Test
+    public void testLoadStreamDoesNotResolveExternalGeneralEntity() throws Exception {
+        String uri = createSecretFile().toUri().toString();
+        Element element = loadStream("<!DOCTYPE r [<!ENTITY x SYSTEM \"" + uri + "\">]><r>&x;</r>");
+        assertFalse(Xml.getString(element).contains("SECRET"));
+    }
+
+    @Test
+    public void testLoadStreamDoesNotResolveExternalParameterEntity() throws Exception {
+        String uri = createSecretFile().toUri().toString();
+        Element element = loadStream("<!DOCTYPE r [<!ENTITY % p SYSTEM \"" + uri + "\"> %p;]><r/>");
+        assertFalse(Xml.getString(element).contains("SECRET"));
+    }
+
+    @Test
+    public void testLoadStreamDoesNotLoadExternalDtd() throws Exception {
+        Path dtd = Files.createTempFile("xmltest", ".dtd");
+        dtd.toFile().deleteOnExit();
+        Files.write(dtd, "<!ENTITY x \"SECRET\">".getBytes(Constants.CHARSET));
+        Element element = loadStream("<!DOCTYPE r SYSTEM \"" + dtd.toUri() + "\"><r>&x;</r>");
+        assertFalse(Xml.getString(element).contains("SECRET"));
+    }
+
+    @Test
+    public void testLoadStreamAcceptsDoctype() throws Exception {
+        // WMS 1.1.1 capabilities documents usually declare a DOCTYPE
+        Element element = loadStream("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+            + "<!DOCTYPE WMT_MS_Capabilities SYSTEM \"http://schemas.opengis.net/wms/1.1.1/WMS_MS_Capabilities.dtd\">"
+            + "<WMT_MS_Capabilities version=\"1.1.1\"><Service><Name>OGC:WMS</Name></Service></WMT_MS_Capabilities>");
+        assertEquals("WMT_MS_Capabilities", element.getName());
+        assertEquals("OGC:WMS", element.getChild("Service").getChildText("Name"));
+    }
+
+    @Test(expected = JDOMException.class)
+    public void testLoadStreamLimitsEntityExpansion() throws Exception {
+        StringBuilder xml = new StringBuilder("<!DOCTYPE r [<!ENTITY a0 \"lol\">");
+        for (int i = 1; i < 10; i++) {
+            xml.append("<!ENTITY a").append(i).append(" \"");
+            for (int j = 0; j < 10; j++) {
+                xml.append("&a").append(i - 1).append(';');
+            }
+            xml.append("\">");
+        }
+        xml.append("]><r>&a9;</r>");
+        loadStream(xml.toString());
     }
 
     protected void assertXsdFile(Element element) {

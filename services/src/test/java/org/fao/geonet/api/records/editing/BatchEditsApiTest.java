@@ -31,6 +31,7 @@ import org.fao.geonet.kernel.AccessManager;
 import org.fao.geonet.kernel.DataManager;
 import org.fao.geonet.kernel.SchemaManager;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
+import org.fao.geonet.kernel.search.submission.DirectIndexSubmitter;
 import org.fao.geonet.kernel.setting.SettingManager;
 import org.junit.After;
 import org.junit.Before;
@@ -245,7 +246,7 @@ public class BatchEditsApiTest {
 
         // Only the first batch ran, and its records were reindexed after the rollback
         verify(transactionManager, times(1)).getTransaction(any());
-        verify(dataManager, times(100)).indexMetadata(anyString(), eq(true));
+        verify(dataManager, times(100)).indexMetadata(anyString(), DirectIndexSubmitter.INSTANCE);
     }
 
     @Test

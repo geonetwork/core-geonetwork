@@ -9,18 +9,21 @@ on:
   schedule:
     - cron: '44 22 * * 5'
 
+env:
+  MAVEN_ARGS: -ntp -s ${{ github.workspace }}/.github/maven-settings.xml
+
 jobs:
   update-maven-dep-tree:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.0
         with:
           show-progress: 'false'
 
       - name: Setup Java JDK
-        uses: actions/setup-java@v4.2.1
+        uses: actions/setup-java@v6.3.0
         with:
           java-version: 11
           # Java distribution. See the list of supported distributions in README file
@@ -28,6 +31,7 @@ jobs:
           # The package type (jdk, jre, jdk+fx, jre+fx)
           java-package: jdk
           cache: maven
+          cache-read-only: true
 
       - name: Submit Dependency Snapshot
-        uses: advanced-security/maven-dependency-submission-action@v4
+        uses: advanced-security/maven-dependency-submission-action@v5

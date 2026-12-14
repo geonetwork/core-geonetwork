@@ -49,6 +49,7 @@ import org.fao.geonet.kernel.*;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
 import org.fao.geonet.kernel.schema.MetadataSchema;
 import org.fao.geonet.kernel.search.IndexingMode;
+import org.fao.geonet.kernel.search.submission.DirectIndexSubmitter;
 import org.fao.geonet.kernel.setting.SettingManager;
 import org.fao.geonet.kernel.setting.Settings;
 import org.fao.geonet.util.UserUtil;
@@ -313,7 +314,7 @@ public class BatchEditsApi implements ApplicationContextAware {
                     AbstractMetadata record = metadataRepository.findOneByUuid(uuid);
                     if (record != null) {
                         try {
-                            dataMan.indexMetadata(String.valueOf(record.getId()), true);
+                            dataMan.indexMetadata(String.valueOf(record.getId()), DirectIndexSubmitter.INSTANCE);
                         } catch (Exception e) {
                             Log.error(Geonet.INDEX_ENGINE,
                                 "Failed to reindex metadata with id:" + record.getId() + " after batch rollback", e);

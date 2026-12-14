@@ -187,10 +187,10 @@
       var setViewMenuInTopToolbar = function () {
         // Move view menu to the top toolbar
         var menu = $(".gn-view-menu-button");
-        if (menu) {
+        if (menu.length) {
           menu.empty();
           var button = $("#gn-view-menu-" + gnCurrentEdit.id);
-          if (button) {
+          if (button.length) {
             menu.append(button);
             $compile(button)($scope);
           }
@@ -729,7 +729,7 @@
         // published: close w/o confirmation
         if (
           !$scope.gnCurrentEdit.metadata.isPublished() ||
-          !gnConfig["metadata.workflow.automaticUnpublishInvalidMd"]
+          !gnConfig["metadata.publication.automaticUnpublishInvalidMd"]
         ) {
           $scope.confirmClose(submit, approve);
           return;

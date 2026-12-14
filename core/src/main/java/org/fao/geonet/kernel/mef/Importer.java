@@ -1,5 +1,5 @@
 //=============================================================================
-//===	Copyright (C) 2001-2024 Food and Agriculture Organization of the
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===	and United Nations Environment Programme (UNEP)
 //===
@@ -43,6 +43,8 @@ import org.fao.geonet.kernel.AccessManager;
 import org.fao.geonet.kernel.GeonetworkDataDirectory;
 import org.fao.geonet.kernel.datamanager.*;
 import org.fao.geonet.kernel.search.IndexingMode;
+import org.fao.geonet.kernel.search.submission.DirectDeletionSubmitter;
+import org.fao.geonet.kernel.search.submission.DirectIndexSubmitter;
 import org.fao.geonet.kernel.setting.SettingManager;
 import org.fao.geonet.kernel.setting.Settings;
 import org.fao.geonet.repository.*;
@@ -91,6 +93,17 @@ public class Importer {
     public static List<String> doImport(String fileType, final MEFLib.UuidAction uuidAction, final String style, final String source,
                                         final MetadataType isTemplateParam, final String[] category, final String groupId, final boolean validate, final boolean assign,
                                         final ServiceContext context, final Path mefFile) throws Exception {
+        return doImport(fileType, uuidAction, style, source, isTemplateParam, category, groupId, validate, assign, context, mefFile,
+            new ArrayList<>());
+    }
+
+    /**
+     * Same as above, but stores the ids of the imported records in {@code importedIds} as they are created,
+     * so the caller still gets the ids of the records stored before a failure if an exception is thrown.
+     */
+    public static List<String> doImport(String fileType, final MEFLib.UuidAction uuidAction, final String style, final String source,
+                                        final MetadataType isTemplateParam, final String[] category, final String groupId, final boolean validate, final boolean assign,
+                                        final ServiceContext context, final Path mefFile, final List<String> importedIds) throws Exception {
         ApplicationContext applicationContext = ApplicationContextHolder.get();
         final IMetadataSchemaUtils metadataSchemaUtils = applicationContext.getBean(IMetadataSchemaUtils.class);
         final IMetadataUtils metadataUtils = applicationContext.getBean(IMetadataUtils.class);
@@ -106,7 +119,7 @@ public class Importer {
 
         final MetadataType[] isTemplate = {isTemplateParam};
 
-        final List<String> metadataIdMap = new ArrayList<>();
+        final List<String> metadataIdMap = importedIds;
         final List<Element> md = new ArrayList<>();
         final List<Element> fc = new ArrayList<>();
 
@@ -455,7 +468,7 @@ public class Importer {
                     }
                 }
 
-                metadataIndexer.indexMetadata(metadataIdMap.get(index), true, IndexingMode.full);
+                metadataIndexer.indexMetadata(metadataIdMap.get(index), DirectIndexSubmitter.INSTANCE, IndexingMode.full);
             }
 
             // --------------------------------------------------------------------
@@ -476,7 +489,7 @@ public class Importer {
             }
 
             public void indexMetadata(int index) throws Exception {
-                metadataIndexer.indexMetadata(metadataIdMap.get(index), true, IndexingMode.full);
+                metadataIndexer.indexMetadata(metadataIdMap.get(index), DirectIndexSubmitter.INSTANCE, IndexingMode.full);
             }
 
         });
@@ -590,7 +603,8 @@ public class Importer {
                     if (Log.isDebugEnabled(Geonet.MEF)) {
                         Log.debug(Geonet.MEF, "Deleting existing metadata with UUID : " + uuid);
                     }
-                    metadataManager.deleteMetadata(context, metadataUtils.getMetadataId(uuid));
+
+                    metadataManager.deleteMetadata(context, metadataUtils.getMetadataId(uuid), DirectDeletionSubmitter.INSTANCE);
                     metadataManager.flush();
                 } else {
                     throw new UnAuthorizedException("User has no privilege to replace existing metadata", null);
