@@ -3053,11 +3053,17 @@
       return {
         restrict: "A",
         link: function (scope, element, attrs) {
-          var href = $(element).attr("href") || "";
+          var href = $(element).attr("href");
+          if (!href) {
+            return;
+          }
           if (href.indexOf("/srv/api/records/") != -1) {
             href = href.replace(/.*\/srv\/api\/records\//, "#/metadata/");
           } else {
-            href = href.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]+(?=\/.*\/api\/records\/)/i, "");
+            href = href.replace(
+              /^[a-z][a-z0-9+.-]*:\/\/[^/]+(?=\/[^?#]*\/api\/records\/)/i,
+              ""
+            );
           }
           $(element).attr("href", href);
         }
