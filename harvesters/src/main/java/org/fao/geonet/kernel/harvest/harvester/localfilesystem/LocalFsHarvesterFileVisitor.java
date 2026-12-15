@@ -442,10 +442,11 @@ class LocalFsHarvesterFileVisitor extends SimpleFileVisitor<Path> implements Aut
                         return rows;
                     });
             } finally {
-                // Records are validated then imported one at a time, and the import stops at the first failure:
-                // the first ids.size() validated records are the imported ones.
-                for (int i = 0; i < ids.size() && i < validated.size(); i++) {
-                    if (BaseMetadataValidator.hasRequiredFailure(validated.get(i))) {
+                // Count the records whose validation rows were saved: Importer sets the record id on the rows
+                // it stores, the rows of a record that failed to import keep -1.
+                for (List<MetadataValidation> rows : validated) {
+                    if (!rows.isEmpty() && rows.get(0).getId().getMetadataId() != -1
+                        && BaseMetadataValidator.hasRequiredFailure(rows)) {
                         result.invalidMetadata++;
                     }
                 }

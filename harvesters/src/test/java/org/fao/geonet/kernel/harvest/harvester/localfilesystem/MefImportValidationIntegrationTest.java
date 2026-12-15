@@ -72,6 +72,7 @@ public class MefImportValidationIntegrationTest extends AbstractHarvesterService
 
     private ServiceContext context;
     private HarvestResult result;
+    private final List<List<MetadataValidation>> validated = new ArrayList<>();
 
     @Before
     public void setUpContext() throws Exception {
@@ -107,8 +108,10 @@ public class MefImportValidationIntegrationTest extends AbstractHarvesterService
         List<MetadataValidation> rows = validationRepository.findAllById_MetadataId(Integer.parseInt(ids.get(0)));
         assertTrue("Validation rows must be saved with the imported record id",
             rows.stream().anyMatch(v -> "xsd".equals(v.getId().getValidationType())));
-        // The visitor counts imported records whose stored status is invalid
+        // The visitor counts imported records whose stored status is invalid: the importer sets the record id
+        // on the rows it stores.
         assertTrue(BaseMetadataValidator.hasRequiredFailure(rows));
+        assertEquals(Integer.parseInt(ids.get(0)), validated.get(0).get(0).getId().getMetadataId());
     }
 
     @Test
@@ -142,6 +145,7 @@ public class MefImportValidationIntegrationTest extends AbstractHarvesterService
                     if (rows == null) {
                         throw new IllegalStateException("rejected");
                     }
+                    validated.add(rows);
                     return rows;
                 });
         } finally {
