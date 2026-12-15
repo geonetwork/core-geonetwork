@@ -3,8 +3,7 @@
 >
   <div data-ng-repeat="i in images">
     <img
-      data-ng-src="{{i.url && !useFallback['i' + $index] ? (i.url | thumbnailUrlSize: imageSize) : i.data}}"
-      data-fallback-key="{{i.url && i.data ? 'i' + $index : ''}}"
+      data-ng-src="{{i.data && !loaded[i.url] ? i.data : (i.url | thumbnailUrlSize: imageSize)}}"
     />
   </div>
   <div
@@ -15,8 +14,7 @@
   >
     <a data-ng-href="{{t.link}}" title="{{t.title}}">
       <img
-        data-ng-src="{{t.image.url && !useFallback['t' + t.id] ? (t.image.url | thumbnailUrlSize: imageSize) : t.image.data}}"
-        data-fallback-key="{{t.image.url && t.image.data ? 't' + t.id : ''}}"
+        data-ng-src="{{t.image.data && !loaded[t.image.url] ? t.image.data : (t.image.url | thumbnailUrlSize: imageSize)}}"
         alt="{{t.title}}"
       />
     </a>
@@ -31,8 +29,7 @@
         data-tile-id="{{t.id}}"
       >
         <img
-          data-ng-src="{{t.image.url && !useFallback['t' + t.id] ? (t.image.url | thumbnailUrlSize: imageSize) : t.image.data}}"
-          data-fallback-key="{{t.image.url && t.image.data ? 't' + t.id : ''}}"
+          data-ng-src="{{t.image.data && !loaded[t.image.url] ? t.image.data : (t.image.url | thumbnailUrlSize: imageSize)}}"
           alt="{{t.title}}"
         />
       </a>
