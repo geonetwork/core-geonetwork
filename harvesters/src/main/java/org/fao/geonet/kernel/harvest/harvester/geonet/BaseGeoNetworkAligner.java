@@ -521,7 +521,7 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
 
         metadataManager.save(metadata);
 
-        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
 
         metadataIndexer.indexMetadata(id, this.batchingIndexSubmitter, IndexingMode.full);
         return true;
@@ -1031,7 +1031,7 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
         }
         context.getBean(IMetadataManager.class).save(metadata);
 
-        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
 
         metadataIndexer.indexMetadata(id, this.batchingIndexSubmitter, IndexingMode.full);
         result.addedMetadata++;

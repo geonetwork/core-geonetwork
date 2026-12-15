@@ -116,13 +116,14 @@ public class HarvesterUtilTest {
     }
 
     @Test
-    public void xsdModeAcceptsSchematronErrorsAndCountsThem() {
+    public void xsdModeAcceptsSchematronErrors() {
         mode(HarvestValidationEnum.XSDVALIDATION, true);
         List<MetadataValidation> rows = givenStatus(false, XSD_OK, SCHEMATRON_ERROR);
 
         assertSame(rows, validate());
         assertEquals(0, result.doesNotValidate);
-        assertEquals(1, result.invalidMetadata);
+        // Counted once the status is stored
+        assertEquals(0, result.invalidMetadata);
     }
 
     @Test
@@ -160,7 +161,7 @@ public class HarvesterUtilTest {
 
         assertSame(rows, validate());
         assertEquals(0, result.doesNotValidate);
-        assertEquals(1, result.invalidMetadata);
+        assertEquals(0, result.invalidMetadata);
     }
 
     @Test
@@ -180,20 +181,30 @@ public class HarvesterUtilTest {
     public void storesRowsForTheRecordAndClearsAnOutdatedStatus() {
         List<MetadataValidation> rows = Arrays.asList(XSD_OK);
 
-        HarvesterUtil.storeValidationStatus(context, 42, rows);
-        HarvesterUtil.storeValidationStatus(context, 43, Collections.emptyList());
-        HarvesterUtil.storeValidationStatus(context, 44, null);
+        HarvesterUtil.storeValidationStatus(context, 42, rows, result);
+        HarvesterUtil.storeValidationStatus(context, 43, Collections.emptyList(), result);
+        HarvesterUtil.storeValidationStatus(context, 44, null, result);
 
         verify(validator).saveValidationStatus(42, rows);
         verify(validator).saveValidationStatus(43, Collections.emptyList());
         verify(validator, never()).saveValidationStatus(eq(44), any());
+        assertEquals(0, result.invalidMetadata);
     }
 
     @Test
-    public void storeFailureDoesNotBreakTheHarvest() {
+    public void storedInvalidStatusIsCounted() {
+        HarvesterUtil.storeValidationStatus(context, 42, Arrays.asList(XSD_OK, SCHEMATRON_ERROR), result);
+
+        assertEquals(1, result.invalidMetadata);
+    }
+
+    @Test
+    public void storeFailureDoesNotBreakTheHarvestNorCountTheRecord() {
         doThrow(new IllegalStateException("boom")).when(validator).saveValidationStatus(anyInt(), anyList());
 
-        HarvesterUtil.storeValidationStatus(context, 42, Arrays.asList(XSD_OK));
+        HarvesterUtil.storeValidationStatus(context, 42, Arrays.asList(XSD_ERROR), result);
+
+        assertEquals(0, result.invalidMetadata);
     }
 
     private void mode(HarvestValidationEnum mode, boolean saveStatus) {

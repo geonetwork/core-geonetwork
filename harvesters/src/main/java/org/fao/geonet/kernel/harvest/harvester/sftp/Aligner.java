@@ -359,7 +359,7 @@ public class Aligner extends BaseAligner<SftpParams> {
 
         addPrivileges(id, params.getPrivileges(), localGroups, context);
 
-        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
 
         metadataIndexer.indexMetadata(id, batchingIndexSubmitter, IndexingMode.full);
         result.addedMetadata++;
@@ -443,7 +443,7 @@ public class Aligner extends BaseAligner<SftpParams> {
         metadata.getCategories().clear();
         addCategories(metadata, params.getCategories(), localCateg, context, null, true);
 
-        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
 
         return true;
     }

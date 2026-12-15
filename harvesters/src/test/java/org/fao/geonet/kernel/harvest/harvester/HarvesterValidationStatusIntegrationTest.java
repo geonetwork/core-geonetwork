@@ -151,7 +151,7 @@ public class HarvesterValidationStatusIntegrationTest extends AbstractHarvesterS
 
         List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, sample("invalidMd.xml"),
             "iso19139", params(HarvestValidationEnum.NOVALIDATION, false), result);
-        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
 
         assertTrue(validationRepository.findAllById_MetadataId(metadata.getId()).isEmpty());
     }
@@ -163,7 +163,7 @@ public class HarvesterValidationStatusIntegrationTest extends AbstractHarvesterS
         List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, xml, "iso19139", params, result);
         assertNotNull("The record must be accepted", validations);
         AbstractMetadata metadata = injectMetadataInDb(xml, context);
-        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
         return metadata;
     }
 

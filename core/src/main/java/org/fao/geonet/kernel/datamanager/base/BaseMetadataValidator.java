@@ -583,8 +583,16 @@ public class BaseMetadataValidator implements org.fao.geonet.kernel.datamanager.
      * {@link #validateExternalMetadata} does).
      */
     private static boolean isValid(boolean schematronRan, List<MetadataValidation> validations) {
-        return schematronRan && validations.stream()
-            .noneMatch(v -> v.isRequired()
+        return schematronRan && !hasRequiredFailure(validations);
+    }
+
+    /**
+     * Whether a required validation failed or could not be calculated (a required rule set whose XSL throws
+     * is stored as NEVER_CALCULATED).
+     */
+    public static boolean hasRequiredFailure(List<MetadataValidation> validations) {
+        return validations.stream()
+            .anyMatch(v -> v.isRequired()
                 && (v.getStatus() == MetadataValidationStatus.INVALID
                     || v.getStatus() == MetadataValidationStatus.NEVER_CALCULATED));
     }

@@ -352,7 +352,7 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
 
         addPrivileges(id, params.getPrivileges(), localGroups, context);
 
-        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
 
         metadataManager.flush();
 
@@ -540,7 +540,7 @@ class Harvester extends BaseAligner<WebDavParams> implements IHarvester<HarvestR
             metadata.getCategories().clear();
             addCategories(metadata, params.getCategories(), localCateg, context, null, true);
 
-            HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+            HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
 
             dataMan.flush();
 
