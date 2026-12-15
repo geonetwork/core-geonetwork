@@ -249,7 +249,9 @@ public abstract class BaseGeoNetworkAligner<P extends BaseGeonetParams> extends 
                                     localRating.equals(RatingsSetting.BASIC),
                                     params.useChangeDateForUpdate(),
                                     localUuids.getChangeDate(ri.uuid), true);
-                                log.info("Overriding record with uuid " + ri.uuid);
+                                if (overridden) {
+                                    log.info("Overriding record with uuid " + ri.uuid);
+                                }
 
                                 // Only touch privileges of a record from another source once it has actually been
                                 // overridden (not when it was rejected by validation or could not be retrieved).
