@@ -232,7 +232,7 @@ public class Aligner extends AbstractAligner<GeonetParams> {
 
         addPrivileges(id);
 
-        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
 
         return id;
     }
@@ -324,7 +324,7 @@ public class Aligner extends AbstractAligner<GeonetParams> {
                 String language = context.getLanguage();
                 AbstractMetadata metadata = metadataManager.updateMetadata(context, id, md, validate, ufo, language, changeDate, false, IndexingMode.none);
 
-                HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+                HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
 
                 result.updatedMetadata++;
             }

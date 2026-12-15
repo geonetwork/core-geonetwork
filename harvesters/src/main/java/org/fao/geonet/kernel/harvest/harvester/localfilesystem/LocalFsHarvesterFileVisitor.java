@@ -40,6 +40,7 @@ import org.fao.geonet.exceptions.UnAuthorizedException;
 import org.fao.geonet.kernel.DataManager;
 import org.fao.geonet.kernel.GeonetworkDataDirectory;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
+import org.fao.geonet.kernel.datamanager.base.BaseMetadataValidator;
 import org.fao.geonet.kernel.harvest.BaseAligner;
 import org.fao.geonet.kernel.harvest.harvester.CategoryMapper;
 import org.fao.geonet.kernel.harvest.harvester.GroupMapper;
@@ -421,6 +422,7 @@ class LocalFsHarvesterFileVisitor extends SimpleFileVisitor<Path> implements Aut
             // Each record is validated before the importer stores it: a rejected record must not overwrite
             // an existing one.
             List<String> ids = new ArrayList<>();
+            List<List<MetadataValidation>> validated = new ArrayList<>();
             try {
                 Importer.doImport(
                     fileType,
@@ -436,9 +438,17 @@ class LocalFsHarvesterFileVisitor extends SimpleFileVisitor<Path> implements Aut
                         if (rows == null) {
                             throw new RecordRejectedException();
                         }
+                        validated.add(rows);
                         return rows;
                     });
             } finally {
+                // Records are validated then imported one at a time, and the import stops at the first failure:
+                // the first ids.size() validated records are the imported ones.
+                for (int i = 0; i < ids.size() && i < validated.size(); i++) {
+                    if (BaseMetadataValidator.hasRequiredFailure(validated.get(i))) {
+                        result.invalidMetadata++;
+                    }
+                }
                 for (String id : ids) {
                     harvester.getLogger().debug(String.format("Metadata imported from MEF: %s", id));
                     context.getBean(MetadataRepository.class).update(Integer.valueOf(id), new Updater<Metadata>() {

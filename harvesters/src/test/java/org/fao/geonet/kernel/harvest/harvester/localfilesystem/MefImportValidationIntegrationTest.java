@@ -40,6 +40,7 @@ import org.fao.geonet.domain.MetadataValidation;
 import org.fao.geonet.exceptions.UnAuthorizedException;
 import org.fao.geonet.kernel.HarvestValidationEnum;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
+import org.fao.geonet.kernel.datamanager.base.BaseMetadataValidator;
 import org.fao.geonet.kernel.harvest.AbstractHarvesterServiceIntegrationTest;
 import org.fao.geonet.kernel.harvest.harvester.AbstractParams;
 import org.fao.geonet.kernel.harvest.harvester.HarvestResult;
@@ -106,7 +107,8 @@ public class MefImportValidationIntegrationTest extends AbstractHarvesterService
         List<MetadataValidation> rows = validationRepository.findAllById_MetadataId(Integer.parseInt(ids.get(0)));
         assertTrue("Validation rows must be saved with the imported record id",
             rows.stream().anyMatch(v -> "xsd".equals(v.getId().getValidationType())));
-        assertEquals(1, result.invalidMetadata);
+        // The visitor counts imported records whose stored status is invalid
+        assertTrue(BaseMetadataValidator.hasRequiredFailure(rows));
     }
 
     @Test

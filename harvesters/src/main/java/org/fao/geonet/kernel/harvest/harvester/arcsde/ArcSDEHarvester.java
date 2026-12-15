@@ -355,7 +355,7 @@ public class ArcSDEHarvester extends AbstractHarvester<HarvestResult, ArcSDEPara
         metadata.getCategories().clear();
         aligner.addCategories(metadata, params.getCategories(), localCateg, context, null, true);
 
-        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
         metadataManager.flush();
 
         dataMan.indexMetadata(id, DirectIndexSubmitter.INSTANCE);
@@ -408,7 +408,7 @@ public class ArcSDEHarvester extends AbstractHarvester<HarvestResult, ArcSDEPara
 
         aligner.addPrivileges(id, params.getPrivileges(), localGroups, context);
 
-        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
 
         dataMan.indexMetadata(id, DirectIndexSubmitter.INSTANCE);
 

@@ -183,7 +183,7 @@ public class LocalFilesystemHarvester extends AbstractHarvester<HarvestResult, L
         metadata.getCategories().clear();
         aligner.addCategories(metadata, params.getCategories(), localCateg, context, null, true);
 
-        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
 
         metadataManager.flush();
 
@@ -251,7 +251,7 @@ public class LocalFilesystemHarvester extends AbstractHarvester<HarvestResult, L
 
         aligner.addPrivileges(id, params.getPrivileges(), localGroups, context);
 
-        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
 
         metadataManager.flush();
 

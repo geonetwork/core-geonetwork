@@ -336,7 +336,7 @@ class DatabaseHarvesterAligner extends BaseAligner<DatabaseHarvesterParams> impl
         metadata.getCategories().clear();
         addCategories(metadata, params.getCategories(), localCateg, context, null, true);
 
-        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
 
         metadataManager.flush();
         metadataIndexer.indexMetadata(id, batchingIndexSubmitter, IndexingMode.full);
@@ -414,7 +414,7 @@ class DatabaseHarvesterAligner extends BaseAligner<DatabaseHarvesterParams> impl
 
         addPrivileges(id, params.getPrivileges(), localGroups, context);
 
-        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
         metadataIndexer.indexMetadata(id, batchingIndexSubmitter, IndexingMode.full);
 
         return id;

@@ -206,7 +206,7 @@ public class Aligner extends BaseAligner<GeoPRESTParams> {
 
         addPrivileges(id, params.getPrivileges(), localGroups, context);
 
-        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+        HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
         dataMan.indexMetadata(id, batchingIndexSubmitter);
         result.addedMetadata++;
     }
@@ -257,7 +257,7 @@ public class Aligner extends BaseAligner<GeoPRESTParams> {
                 metadata.getCategories().clear();
                 addCategories(metadata, params.getCategories(), localCateg, context, null, true);
 
-                HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations);
+                HarvesterUtil.storeValidationStatus(context, metadata.getId(), validations, result);
 
                 metadataManager.flush();
 

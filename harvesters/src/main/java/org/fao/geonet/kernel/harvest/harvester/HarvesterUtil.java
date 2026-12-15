@@ -39,6 +39,7 @@ import org.fao.geonet.domain.Pair;
 import org.fao.geonet.kernel.GeonetworkDataDirectory;
 import org.fao.geonet.kernel.HarvestValidationEnum;
 import org.fao.geonet.kernel.datamanager.IMetadataValidator;
+import org.fao.geonet.kernel.datamanager.base.BaseMetadataValidator;
 import org.fao.geonet.kernel.schema.MetadataSchema;
 import org.fao.geonet.utils.Xml;
 import org.jdom.Element;
@@ -107,8 +108,7 @@ public class HarvesterUtil {
      *
      * @return {@code null} when the record is rejected (counted in {@link HarvestResult#doesNotValidate}),
      * otherwise the validation rows to save with {@link #storeValidationStatus} once the record is stored
-     * (empty when the status is not saved). Accepted invalid records are counted in
-     * {@link HarvestResult#invalidMetadata}.
+     * (empty when the status is not saved).
      */
     public static List<MetadataValidation> validateOrRejectMetadata(ServiceContext context, Element md, String schema,
                                                                AbstractParams params, HarvestResult result) {
@@ -148,23 +148,25 @@ public class HarvesterUtil {
             result.doesNotValidate++;
             return null;
         }
-        if (!status.two()) {
-            result.invalidMetadata++;
-        }
         return saveStatus ? status.one() : Collections.emptyList();
     }
 
     /**
      * Replaces the validation status of the stored record with the rows computed by
-     * {@link #validateOrRejectMetadata}. Empty rows remove the previous status, which no longer matches the
-     * stored record. A failure is logged and does not stop the harvest.
+     * {@link #validateOrRejectMetadata}, and counts the record in {@link HarvestResult#invalidMetadata} when the
+     * stored status is invalid. Empty rows remove the previous status, which no longer matches the stored record.
+     * A failure is logged and does not stop the harvest.
      */
-    public static void storeValidationStatus(ServiceContext context, int metadataId, List<MetadataValidation> validations) {
+    public static void storeValidationStatus(ServiceContext context, int metadataId, List<MetadataValidation> validations,
+                                             HarvestResult result) {
         if (validations == null) {
             return;
         }
         try {
             context.getBean(IMetadataValidator.class).saveValidationStatus(metadataId, validations);
+            if (BaseMetadataValidator.hasRequiredFailure(validations)) {
+                result.invalidMetadata++;
+            }
         } catch (Exception e) {
             LOGGER.warn("Could not store validation status for record {}: {}", metadataId, e.getMessage());
         }
