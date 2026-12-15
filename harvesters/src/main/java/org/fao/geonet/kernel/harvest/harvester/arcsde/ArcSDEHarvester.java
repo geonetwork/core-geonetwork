@@ -1,5 +1,5 @@
 //=============================================================================
-//===	Copyright (C) 2001-2009 Food and Agriculture Organization of the
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===	and United Nations Environment Programme (UNEP)
 //===
@@ -162,6 +162,12 @@ public class ArcSDEHarvester extends AbstractHarvester<HarvestResult, ArcSDEPara
                 if (StringUtils.isEmpty(uuid)) {
                     log.info("Processing empty UUID. Skipping");
                     continue;
+                }
+
+                // The record still exists in ArcSDE: keep its local copy even if it is skipped below
+                String existingId = dataMan.getMetadataId(uuid);
+                if (existingId != null) {
+                    idsForHarvestingResult.add(Integer.valueOf(existingId));
                 }
 
                 if (StringUtils.isEmpty(metadata)) {

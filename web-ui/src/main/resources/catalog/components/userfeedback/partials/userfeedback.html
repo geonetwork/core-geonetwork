@@ -23,7 +23,8 @@
       <div
         class="pull-right"
         data-gn-userfeedbackfull="record"
-        data-ng-if="rating.ratingCount > 0 && record.draft != 'y'"
+        data-ng-if="record.draft != 'y'"
+        data-ng-show="rating.userfeedbackCount > 0"
       ></div>
       <div
         class="pull-right"

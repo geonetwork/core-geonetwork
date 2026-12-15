@@ -110,7 +110,8 @@ public class UserFeedbackDatabaseService implements IUserFeedbackService {
                 .getAverage(listFeedbacks);
             average = averageRating.getRatingAverages().get(AVERAGE_ID);
         }
-        dataManager.rateMetadata(metadata.getId(), ip, average);
+        // No average when none of the remaining feedback has a rating
+        dataManager.rateMetadata(metadata.getId(), ip, average != null ? average : 0);
     }
 
     private void deleteUserFeedbackWithChildren(UserFeedback userFeedback) {
