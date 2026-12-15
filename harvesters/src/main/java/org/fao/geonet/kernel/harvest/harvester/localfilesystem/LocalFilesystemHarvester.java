@@ -153,15 +153,14 @@ public class LocalFilesystemHarvester extends AbstractHarvester<HarvestResult, L
         log.debug("  - Updating metadata with id: " + id);
 
         String language = context.getLanguage();
+        String schema = dataMan.getMetadataSchema(id);
 
         // Translate metadata
         if (params.isTranslateContent()) {
-            String schema = dataMan.getMetadataSchema(id);
             xml = aligner.translateMetadataContent(context, xml, schema);
         }
 
-        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, xml,
-            dataMan.autodetectSchema(xml, null), params, result);
+        List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, xml, schema, params, result);
         if (validations == null) {
             log.info("  - Ignoring invalid metadata with id: " + id);
             return false;

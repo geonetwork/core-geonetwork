@@ -236,7 +236,7 @@ public class Aligner extends BaseAligner<GeoPRESTParams> {
                 if (md == null) return;
 
                 List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(context, md,
-                    dataMan.autodetectSchema(md, null), params, result);
+                    dataMan.getMetadataSchema(id), params, result);
                 if (validations == null) {
                     log.info("Ignoring invalid metadata with uuid " + ri.uuid);
                     return;
