@@ -536,7 +536,7 @@ INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (101,'cat','Scheduled
 
 
 INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'cat','Registres preferits');
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'cat','Watch list');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'cat','Llista de seguiment');
 
 
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (-1,'cat', 'Average');

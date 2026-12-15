@@ -536,7 +536,7 @@ INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (101,'ukr','Scheduled
 
 
 INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'ukr','Favorite records');
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'ukr','Watch list');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'ukr','Список спостереження');
 
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (-1,'ukr', 'Average');
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (0,'ukr', 'Completeness#Is the information on this page complete enough to know what you can expect from this dataset?');

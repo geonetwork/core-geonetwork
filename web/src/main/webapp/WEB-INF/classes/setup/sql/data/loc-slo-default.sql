@@ -535,7 +535,7 @@ INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (100,'slo','DOI creat
 INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (101,'slo','Scheduled publication');
 
 INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'slo','Favorite records [SK]');
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'slo','Watch list [SK]');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'slo','Zoznam sledovaných');
 
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (-1,'slo', 'Average [SK]');
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (0,'slo', 'Completeness#Is the information on this page complete enough to know what you can expect from this dataset? [SK]');

@@ -535,7 +535,7 @@ INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (100,'spa','DOI creat
 INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (101,'spa','Scheduled publication');
 
 INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'spa','Registros favoritos');
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'spa','Watch list');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'spa','Lista de seguimiento');
 
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (-1,'spa', 'Average');
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (0,'spa', 'Completeness#Is the information on this page complete enough to know what you can expect from this dataset?');
