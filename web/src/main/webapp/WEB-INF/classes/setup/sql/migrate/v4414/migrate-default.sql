@@ -24,5 +24,22 @@ UPDATE SelectionsDes SET label = 'İzleme listesi' WHERE iddes = 1 AND langid = 
 UPDATE SelectionsDes SET label = 'Список спостереження' WHERE iddes = 1 AND langid = 'ukr' AND label = 'Watch list';
 UPDATE SelectionsDes SET label = 'Danh sách theo dõi' WHERE iddes = 1 AND langid = 'vie' AND label = 'Watch list';
 
+-- Translate the favorite records selection label. Only update labels that still have the English text set in 4.4.13.
+UPDATE SelectionsDes SET label = 'السجلات المفضلة' WHERE iddes = 0 AND langid = 'ara' AND label = 'Favorite records';
+UPDATE SelectionsDes SET label = 'Ընտրյալ գրառումներ' WHERE iddes = 0 AND langid = 'arm' AND label = 'Favorite records';
+UPDATE SelectionsDes SET label = 'Seçilmiş qeydlər' WHERE iddes = 0 AND langid = 'aze' AND label = 'Favorite records';
+UPDATE SelectionsDes SET label = '收藏的记录' WHERE iddes = 0 AND langid = 'chi' AND label = 'Favorite records';
+UPDATE SelectionsDes SET label = 'Suosikkitietueet' WHERE iddes = 0 AND langid = 'fin' AND label = 'Favorite records';
+UPDATE SelectionsDes SET label = 'რჩეული ჩანაწერები' WHERE iddes = 0 AND langid = 'geo' AND label = 'Favorite records';
+UPDATE SelectionsDes SET label = 'Record preferiti' WHERE iddes = 0 AND langid = 'ita' AND label = 'Favorite records';
+UPDATE SelectionsDes SET label = 'Favorittposter' WHERE iddes = 0 AND langid = 'nor' AND label = 'Favorite records';
+UPDATE SelectionsDes SET label = 'Ulubione rekordy' WHERE iddes = 0 AND langid = 'pol' AND label = 'Favorite records';
+UPDATE SelectionsDes SET label = 'Înregistrări favorite' WHERE iddes = 0 AND langid = 'rum' AND label = 'Favorite records';
+UPDATE SelectionsDes SET label = 'Избранные записи' WHERE iddes = 0 AND langid = 'rus' AND label = 'Favorite records';
+UPDATE SelectionsDes SET label = 'Obľúbené záznamy' WHERE iddes = 0 AND langid = 'slo' AND label = 'Favorite records [SK]';
+UPDATE SelectionsDes SET label = 'Favori kayıtlar' WHERE iddes = 0 AND langid = 'tur' AND label = 'Favorite records';
+UPDATE SelectionsDes SET label = 'Обрані записи' WHERE iddes = 0 AND langid = 'ukr' AND label = 'Favorite records';
+UPDATE SelectionsDes SET label = 'Bản ghi yêu thích' WHERE iddes = 0 AND langid = 'vie' AND label = 'Favorite records';
+
 UPDATE Settings SET value='4.4.14' WHERE name='system/platform/version';
 UPDATE Settings SET value='SNAPSHOT' WHERE name='system/platform/subVersion';

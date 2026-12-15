@@ -535,7 +535,7 @@ INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (100,'aze','DOI creat
 INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (101,'aze','Scheduled publication');
 
 
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'aze','Favorite records');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'aze','Seçilmiş qeydlər');
 INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'aze','İzləmə siyahısı');
 
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (-1,'aze', 'Average');

@@ -535,7 +535,7 @@ INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (100,'rum','DOI creat
 INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (101,'rum','Scheduled publication');
 
 
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'rum','Favorite records');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'rum','Înregistrări favorite');
 INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'rum','Listă de urmărire');
 
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (-1,'rum', 'Average');
