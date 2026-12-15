@@ -310,7 +310,7 @@ public class Aligner extends AbstractAligner<GeonetParams> {
                 log.warning("  - Cannot get metadata (possibly bad XML) with remote id=" + remoteId);
             } else {
                 List<MetadataValidation> validations = HarvesterUtil.validateOrRejectMetadata(
-                    context, md, dataMan.autodetectSchema(md), params, result);
+                    context, md, dataMan.getMetadataSchema(id), params, result);
                 if (validations == null) {
                     log.info("Ignoring invalid metadata: " + remoteId);
                     return false;

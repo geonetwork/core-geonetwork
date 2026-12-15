@@ -40,6 +40,7 @@ import jeeves.server.context.ServiceContext;
 import org.fao.geonet.Logger;
 import org.fao.geonet.constants.Edit;
 import org.fao.geonet.domain.ISODate;
+import org.fao.geonet.domain.Metadata;
 import org.fao.geonet.kernel.DataManager;
 import org.fao.geonet.kernel.HarvestValidationEnum;
 import org.fao.geonet.kernel.datamanager.IMetadataManager;
@@ -76,7 +77,7 @@ public class AlignerTest {
         DataManager dataMan = mock(DataManager.class);
         when(dataMan.existsSchema("iso19139")).thenReturn(true);
         when(dataMan.getMetadataId(UUID)).thenReturn(LOCAL_ID);
-        when(dataMan.autodetectSchema(any(Element.class))).thenReturn("iso19139");
+        when(dataMan.getMetadataSchema(LOCAL_ID)).thenReturn("iso19139");
 
         MockXmlRequest req = new MockXmlRequest("localhost", 8080, "http");
         req.when(Predicates.alwaysTrue()).thenReturn(new Element("MD_Metadata"));
@@ -95,6 +96,37 @@ public class AlignerTest {
             anyBoolean(), any(), any(), anyBoolean(), any());
         verify(dataMan, never()).getCategories(anyString());
         verify(dataMan, never()).indexMetadata(anyString(), any());
+    }
+
+    @Test
+    public void acceptAllUpdateDoesNotDetectTheSchema() throws Exception {
+        ServiceContext context = mock(ServiceContext.class);
+        IMetadataUtils metadataUtils = mock(IMetadataUtils.class);
+        when(metadataUtils.findAllSimple(SITE_ID)).thenReturn(Collections.singletonList(
+            new SimpleMetadata(Integer.valueOf(LOCAL_ID), UUID, new ISODate("2020-01-01T00:00:00"), 'n')));
+        when(context.getBean(IMetadataUtils.class)).thenReturn(metadataUtils);
+
+        DataManager dataMan = mock(DataManager.class);
+        when(dataMan.existsSchema("iso19139")).thenReturn(true);
+        when(dataMan.getMetadataId(UUID)).thenReturn(LOCAL_ID);
+        when(dataMan.getMetadataSchema(LOCAL_ID)).thenReturn("iso19139");
+        when(dataMan.autodetectSchema(any(Element.class))).thenThrow(new IllegalStateException("no schema matches"));
+
+        MockXmlRequest req = new MockXmlRequest("localhost", 8080, "http");
+        req.when(Predicates.alwaysTrue()).thenReturn(new Element("MD_Metadata"));
+
+        GeonetParams params = new GeonetParams(mock(DataManager.class));
+        params.setValidate(HarvestValidationEnum.NOVALIDATION);
+        IMetadataManager metadataManager = mock(IMetadataManager.class);
+        when(metadataManager.updateMetadata(any(), anyString(), any(Element.class), anyBoolean(), anyBoolean(), any(),
+            any(), anyBoolean(), any())).thenReturn(new Metadata());
+
+        Aligner aligner = new Aligner(new AtomicBoolean(false), mock(Logger.class), req, params, dataMan,
+            metadataManager, context, mock(CategoryMapper.class));
+        HarvestResult result = aligner.align(remoteRecord("2026-01-01T00:00:00"), SITE_ID);
+
+        assertEquals(1, result.updatedMetadata);
+        verify(dataMan).indexMetadata(anyString(), any());
     }
 
     private static Element remoteRecord(String changeDate) {
