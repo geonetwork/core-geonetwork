@@ -534,8 +534,8 @@ INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (63,'vie','Record res
 INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (100,'vie','DOI creation requested.');
 INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (101,'vie','Scheduled publication');
 
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'vie','Favorite records');
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'vie','Watch list');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'vie','Bản ghi yêu thích');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'vie','Danh sách theo dõi');
 
 
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (-1,'vie', 'Average');

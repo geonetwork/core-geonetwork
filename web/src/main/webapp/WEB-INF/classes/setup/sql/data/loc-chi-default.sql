@@ -535,8 +535,8 @@ INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (100,'chi','DOI creat
 INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (101,'chi','Scheduled publication');
 
 
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'chi','Favorite records');
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'chi','Watch list');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'chi','收藏的记录');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'chi','监视列表');
 
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (-1,'chi', 'Average');
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (0,'chi', 'Completeness#Is the information on this page complete enough to know what you can expect from this dataset?');

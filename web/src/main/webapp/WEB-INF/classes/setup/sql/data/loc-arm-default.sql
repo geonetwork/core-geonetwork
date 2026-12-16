@@ -535,8 +535,8 @@ INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (100,'arm','DOI creat
 INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (101,'arm','Scheduled publication');
 
 
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'arm','Favorite records');
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'arm','Watch list');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'arm','Ընտրյալ գրառումներ');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'arm','Հսկացանկ');
 
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (-1,'arm', 'Average');
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (0,'arm', 'Completeness#Is the information on this page complete enough to know what you can expect from this dataset?');

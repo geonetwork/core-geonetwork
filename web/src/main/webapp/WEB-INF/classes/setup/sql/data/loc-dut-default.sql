@@ -535,7 +535,7 @@ INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (100,'dut','DOI aange
 INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (101,'dut','Scheduled publication');
 
 INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'dut','Favoriete records');
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'dut','Favorieten lijst');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'dut','Volglijst');
 
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (-1,'dut', 'Gemiddeld');
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (0,'dut', 'Volledigheid#Is de informatie op deze pagina volledig genoeg om te weten wat u van deze dataset kunt verwachten?');

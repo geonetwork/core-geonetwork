@@ -536,8 +536,8 @@ INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (63,'tur','Record res
 INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (100,'tur','DOI creation requested.');
 INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (101,'tur','Scheduled publication');
 
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'tur','Favorite records');
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'tur','Watch list');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'tur','Favori kayıtlar');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'tur','İzleme listesi');
 
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (-1,'tur', 'Average');
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (0,'tur', 'Completeness#Is the information on this page complete enough to know what you can expect from this dataset?');

@@ -535,8 +535,8 @@ INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (100,'pol','DOI creat
 INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (101,'pol','Scheduled publication');
 
 
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'pol','Favorite records');
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'pol','Watch list');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'pol','Ulubione rekordy');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'pol','Lista obserwowanych');
 
 
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (-1,'pol', 'Average');

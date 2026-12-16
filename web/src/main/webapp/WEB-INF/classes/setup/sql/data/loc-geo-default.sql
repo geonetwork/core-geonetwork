@@ -535,8 +535,8 @@ INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (100,'geo','DOI creat
 INSERT INTO StatusValuesDes  (iddes, langid, label) VALUES (101,'geo','Scheduled publication');
 
 
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'geo','Favorite records');
-INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'geo','Watch list');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (0,'geo','რჩეული ჩანაწერები');
+INSERT INTO SelectionsDes (iddes, langid, label) VALUES (1,'geo','კონტროლის სია');
 
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (-1,'geo', 'Average');
 INSERT INTO GUF_RatingCriteriaDes (iddes, langid, label) VALUES (0,'geo', 'Completeness#Is the information on this page complete enough to know what you can expect from this dataset?');
