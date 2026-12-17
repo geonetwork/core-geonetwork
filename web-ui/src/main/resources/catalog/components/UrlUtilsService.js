@@ -35,6 +35,17 @@
           /^(ftp|http|https):\/\/(\w+:{0,1}\w*@)?(\S+)(:[0-9]+)?(\/|\/([\w#!:.?+=&%@!\-\/]))?$/;
 
         // Test validity of a URL
+        /**
+         * Returns the scheme and authority of a URL with a trailing slash,
+         * e.g. "https://example.org:8080/" for
+         * "https://example.org:8080/wms?service=WMS". Used as the host key
+         * in gnGlobalSettings.requireProxy.
+         */
+        this.getHostUrl = function (url) {
+          var parts = url.split("/");
+          return parts[0] + "/" + parts[1] + "/" + parts[2] + "/";
+        };
+
         this.isValid = function (url) {
           return !!url && url.length > 0 && URL_REGEXP.test(url);
         };
