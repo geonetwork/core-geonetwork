@@ -932,58 +932,10 @@ public class BaseMetadataManager implements IMetadataManager {
             }
 
             String currentUuid = metadata != null ? metadata.getUuid() : null;
-            String id = metadata != null ? metadata.getId() + "" : null;
             uuid = uuid == null ? currentUuid : uuid;
 
-            // --- setup environment
-            Element env = new Element("env");
-            env.addContent(new Element("id").setText(id));
-            env.addContent(new Element("uuid").setText(uuid));
-
-
-            env.addContent(thesaurusManager.buildResultfromThTable(context));
-
-            Element schemaLoc = new Element("schemaLocation");
-            schemaLoc.setAttribute(schemaManager.getSchemaLocation(schema, context));
-            env.addContent(schemaLoc);
-            env.addContent(new Element("newRecord").setText(String.valueOf(metadata == null)));
-
-            if (updateDatestamp == UpdateDatestamp.YES) {
-                String changeDate = new ISODate().toString();
-                String createDate = "";
-                if (metadata != null) {
-                    changeDate = metadata.getDataInfo().getChangeDate().getDateAndTime();
-                    createDate = metadata.getDataInfo().getCreateDate().getDateAndTime();
-                } else {
-                    createDate = new ISODate().toString();
-                }
-                env.addContent(new Element("changeDate").setText(changeDate));
-                env.addContent(new Element("createDate").setText(createDate));
-            }
-            if (parentUuid != null) {
-                env.addContent(new Element("parentUuid").setText(parentUuid));
-            }
-            if (metadataId.isPresent()) {
-                final Path resourceDir = Lib.resource.getDir(Params.Access.PRIVATE, metadataId.get());
-                env.addContent(new Element("datadir").setText(resourceDir.toString()));
-            }
-
-            // add user information to env if user is authenticated (should be)
-            Element elUser = new Element("user");
-            UserSession usrSess = context.getUserSession();
-            if (usrSess.isAuthenticated()) {
-                String myUserId = usrSess.getUserId();
-                User user = getApplicationContext().getBean(UserRepository.class).findOne(myUserId);
-                if (user != null) {
-                    Element elUserDetails = new Element("details");
-                    elUserDetails.addContent(new Element("surname").setText(user.getSurname()));
-                    elUserDetails.addContent(new Element("firstname").setText(user.getName()));
-                    elUserDetails.addContent(new Element("organisation").setText(user.getOrganisation()));
-                    elUserDetails.addContent(new Element("username").setText(user.getUsername()));
-                    elUser.addContent(elUserDetails);
-                    env.addContent(elUser);
-                }
-            }
+            Element env = buildUpdateFixedInfoEnv(schema, metadataId, uuid, parentUuid, updateDatestamp,
+                metadata, context);
 
             // add original metadata to result
             Element result = new Element("root");
@@ -992,18 +944,6 @@ public class BaseMetadataManager implements IMetadataManager {
             md.removeNamespaceDeclaration(Geonet.Namespaces.GEONET);
             result.addContent(md);
             // add 'environment' to result
-            env.addContent(new Element("siteURL").setText(settingManager.getSiteURL(context)));
-            env.addContent(new Element("nodeURL").setText(settingManager.getNodeURL()));
-            env.addContent(new Element("node").setText(context.getNodeId()));
-
-            // Settings were defined as an XML starting with root named config
-            // Only second level elements are defined (under system).
-            List<?> config = settingManager.getAllAsXML(true).cloneContent();
-            for (Object c : config) {
-                Element settings = (Element) c;
-                env.addContent(settings);
-            }
-
             result.addContent(env);
             // apply update-fixed-info.xsl
             Path styleSheet = metadataSchemaUtils.getSchemaDir(schema).resolve(
@@ -1019,6 +959,82 @@ public class BaseMetadataManager implements IMetadataManager {
             LOGGER_DATA_MANAGER.debug("Autofixing is disabled, not applying update-fixed-info");
             return md;
         }
+    }
+
+    /**
+     * Builds the environment handed to update-fixed-info.xsl as /root/env. A schema
+     * plugin can override this and add to what the parent returns, instead of
+     * duplicating {@link #updateFixedInfo(String, Optional, String, Element, String, UpdateDatestamp, ServiceContext)}.
+     *
+     * @param metadata the record being updated, null when it has not been saved yet
+     */
+    protected Element buildUpdateFixedInfoEnv(String schema, Optional<Integer> metadataId, String uuid,
+                                              String parentUuid, UpdateDatestamp updateDatestamp,
+                                              AbstractMetadata metadata, ServiceContext context) throws Exception {
+        String id = metadata != null ? metadata.getId() + "" : null;
+
+        Element env = new Element("env");
+        env.addContent(new Element("id").setText(id));
+        env.addContent(new Element("uuid").setText(uuid));
+
+
+        env.addContent(thesaurusManager.buildResultfromThTable(context));
+
+        Element schemaLoc = new Element("schemaLocation");
+        schemaLoc.setAttribute(schemaManager.getSchemaLocation(schema, context));
+        env.addContent(schemaLoc);
+        env.addContent(new Element("newRecord").setText(String.valueOf(metadata == null)));
+
+        if (updateDatestamp == UpdateDatestamp.YES) {
+            String changeDate = new ISODate().toString();
+            String createDate = "";
+            if (metadata != null) {
+                changeDate = metadata.getDataInfo().getChangeDate().getDateAndTime();
+                createDate = metadata.getDataInfo().getCreateDate().getDateAndTime();
+            } else {
+                createDate = new ISODate().toString();
+            }
+            env.addContent(new Element("changeDate").setText(changeDate));
+            env.addContent(new Element("createDate").setText(createDate));
+        }
+        if (parentUuid != null) {
+            env.addContent(new Element("parentUuid").setText(parentUuid));
+        }
+        if (metadataId.isPresent()) {
+            final Path resourceDir = Lib.resource.getDir(Params.Access.PRIVATE, metadataId.get());
+            env.addContent(new Element("datadir").setText(resourceDir.toString()));
+        }
+
+        // add user information to env if user is authenticated (should be)
+        Element elUser = new Element("user");
+        UserSession usrSess = context.getUserSession();
+        if (usrSess.isAuthenticated()) {
+            String myUserId = usrSess.getUserId();
+            User user = getApplicationContext().getBean(UserRepository.class).findOne(myUserId);
+            if (user != null) {
+                Element elUserDetails = new Element("details");
+                elUserDetails.addContent(new Element("surname").setText(user.getSurname()));
+                elUserDetails.addContent(new Element("firstname").setText(user.getName()));
+                elUserDetails.addContent(new Element("organisation").setText(user.getOrganisation()));
+                elUserDetails.addContent(new Element("username").setText(user.getUsername()));
+                elUser.addContent(elUserDetails);
+                env.addContent(elUser);
+            }
+        }
+
+        env.addContent(new Element("siteURL").setText(settingManager.getSiteURL(context)));
+        env.addContent(new Element("nodeURL").setText(settingManager.getNodeURL()));
+        env.addContent(new Element("node").setText(context.getNodeId()));
+
+        // Settings were defined as an XML starting with root named config
+        // Only second level elements are defined (under system).
+        List<?> config = settingManager.getAllAsXML(true).cloneContent();
+        for (Object c : config) {
+            Element settings = (Element) c;
+            env.addContent(settings);
+        }
+
+        return env;
     }
 
     /**
@@ -1182,10 +1198,14 @@ public class BaseMetadataManager implements IMetadataManager {
     }
 
     /**
-     * @param md
-     * @throws Exception
+     * Adds the schema namespace prefixes to elements left in a default namespace.
+     * Protected so that a schema plugin doing its own update-fixed-info can apply it
+     * in the same order as
+     * {@link #insertMetadata(ServiceContext, AbstractMetadata, Element, IndexingMode, boolean, UpdateDatestamp, boolean, IIndexSubmitter)}.
+     *
+     * @param md the record, modified in place
      */
-    private void setNamespacePrefixUsingSchemas(String schema, Element md) throws Exception {
+    protected void setNamespacePrefixUsingSchemas(String schema, Element md) throws Exception {
         // --- if the metadata has no namespace or already has a namespace prefix
         // --- then we must skip this phase
         Namespace ns = md.getNamespace();
