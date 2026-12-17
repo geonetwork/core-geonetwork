@@ -426,5 +426,6 @@
   "mdWebsite": "Website",
   "mdOrganization": "Organization",
   "mdAddress": "Address",
-  "mdPhone": "Phone"
+  "mdPhone": "Phone",
+  "ui-hotkeys": "Keyboard shortcuts"
 }
