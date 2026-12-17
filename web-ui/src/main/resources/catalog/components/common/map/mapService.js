@@ -896,10 +896,35 @@
                 .then(onLoadCallback);
             };
 
+            // Use the proxy for hosts without CORS support when crossOrigin
+            // is set (map export as image), otherwise the browser blocks it.
+            var getImageUrl = function (src) {
+              if (
+                !gnViewerSettings.mapConfig.isExportMapAsImageEnabled ||
+                !src ||
+                src.indexOf("http") !== 0 ||
+                src.indexOf(gnGlobalSettings.proxyUrl) === 0 ||
+                gnUrlUtils.urlIsSameOrigin(src)
+              ) {
+                return src;
+              }
+              var host = gnUrlUtils.getHostUrl(src);
+              var requireProxy = gnGlobalSettings.requireProxy || [];
+              if (
+                options.useProxy === true ||
+                $.inArray(host + "#GET", requireProxy) !== -1 ||
+                $.inArray(host + "#HEAD", requireProxy) !== -1
+              ) {
+                return gnGlobalSettings.proxyUrl + encodeURIComponent(src);
+              }
+              return src;
+            };
+
             var loadFunction = function (imageTile, src) {
               $http.head(src).then(
                 function (r) {
-                  imageTile.getImage().src = src;
+                  // Use the proxy for the image if the HEAD request needed it.
+                  imageTile.getImage().src = getImageUrl(src);
                 },
                 function (r) {
                   // Apache may not set CORS header in case of HTTP errors
@@ -923,7 +948,7 @@
                     });
                   } else {
                     // Other HEAD errors, default to OL image src set
-                    imageTile.getImage().src = src;
+                    imageTile.getImage().src = getImageUrl(src);
                   }
                 }
               );
@@ -1034,10 +1059,22 @@
               .on(
                 gnViewerSettings.singleTileWMS ? "imageloaderror" : "tileloaderror",
                 function (tileEvent, target) {
-                  var url =
-                    tileEvent.tile && tileEvent.tile.getKey
-                      ? tileEvent.tile.getKey()
-                      : "- no tile URL found-";
+                  // Tile for tiled WMS, image for single tile WMS.
+                  var url = "- no tile URL found-";
+                  if (tileEvent.tile && tileEvent.tile.getKey) {
+                    url = tileEvent.tile.getKey();
+                  } else if (
+                    tileEvent.image &&
+                    tileEvent.image.getImage &&
+                    tileEvent.image.getImage().getAttribute("src")
+                  ) {
+                    // Use the attribute, not the resolved src property, so
+                    // that a proxied URL still starts with proxyUrl and can
+                    // be shown as the original GetMap URL.
+                    url = gnGlobalSettings.getNonProxifiedUrl(
+                      tileEvent.image.getImage().getAttribute("src")
+                    );
+                  }
 
                   var layer =
                       tileEvent.currentTarget && tileEvent.currentTarget.getParams
@@ -1652,8 +1689,7 @@
                     defer.reject(o);
                   } else {
                     //check if proxy is needed
-                    var _url = url.split("/");
-                    _url = _url[0] + "/" + _url[1] + "/" + _url[2] + "/";
+                    var _url = gnUrlUtils.getHostUrl(url);
                     if (
                       $.inArray(_url + "#GET", gnGlobalSettings.requireProxy) >= 0 &&
                       url.indexOf(gnGlobalSettings.proxyUrl) != 0

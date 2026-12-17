@@ -87,8 +87,7 @@
                         gnGlobalSettings.requireProxy
                       ) === -1
                     ) {
-                      var url = config.url.split("/");
-                      url = url[0] + "/" + url[1] + "/" + url[2] + "/";
+                      var url = gnUrlUtils.getHostUrl(config.url);
                       gnGlobalSettings.requireProxy.push(url + "#" + config.method);
                     }
                   } else {
@@ -115,8 +114,7 @@
                 config.url.indexOf("http", 0) === 0 &&
                 config.url.indexOf(gnGlobalSettings.gnUrl) !== 0
               ) {
-                var url = config.url.split("/");
-                url = url[0] + "/" + url[1] + "/" + url[2] + "/";
+                var url = gnUrlUtils.getHostUrl(config.url);
 
                 if (
                   $.inArray(url + "#" + config.method, gnGlobalSettings.requireProxy) !==
@@ -161,8 +159,7 @@
                   } else {
                     // if the target URL is in other site/protocol that GN,
                     // use the proxy to make the request.
-                    var url = config.url.split("/");
-                    url = url[0] + "/" + url[1] + "/" + url[2] + "/";
+                    var url = gnUrlUtils.getHostUrl(config.url);
 
                     if (
                       $.inArray(
