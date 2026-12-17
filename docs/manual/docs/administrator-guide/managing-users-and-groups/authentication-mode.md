@@ -506,6 +506,13 @@ Basic Setup Steps:
 
 GeoNetwork's Open ID Connect plugin has a lot of configuration options - please see the `WEB-INF/config-security/config-security-openidconnect.xml` and `WEB-INF/config-security/config-security-openidconnect-overrides.properties` files.
 
+### Returning to a protected page after login
+
+When an anonymous user opens a protected page (such as the admin console) or a protected attachment, GeoNetwork saves the request and returns the user to it after OIDC login, including the original query string. If there is no saved request, or it is not a valid destination, the user is sent to the GeoNetwork home page.
+
+The saved URL must match the protocol, host and port configured in the server settings and must stay within the GeoNetwork context path (e.g. `/geonetwork`). Behind a reverse proxy, configure the public URL in the server settings and make sure the servlet container sees the public protocol, host and port (e.g. using trusted forwarded headers); otherwise users are sent to the home page.
+
+URL fragments (such as `#/harvest`) are not preserved, because browsers do not send them to the server.
 ### Environment Variable and Meaning
 
 **GEONETWORK_SECURITY_TYPE**

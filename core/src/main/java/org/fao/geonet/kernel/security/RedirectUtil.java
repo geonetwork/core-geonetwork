@@ -33,6 +33,7 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.util.regex.Pattern;
 
 /**
  * Helper to safely redirect users to a location provided as a request parameter
@@ -43,6 +44,8 @@ import java.net.URL;
  * application context home.</p>
  */
 public final class RedirectUtil {
+
+    private static final Pattern AMBIGUOUS_PATH_CHARACTERS = Pattern.compile(";|%(?:25|2e|2f|3b|5c)", Pattern.CASE_INSENSITIVE);
 
     private RedirectUtil() {
     }
@@ -64,7 +67,7 @@ public final class RedirectUtil {
                 Log.warning(Geonet.SECURITY,
                     "Refused unsafe login redirect to '" + redirectUrl + "'. Redirected to context home instead.");
             }
-            response.sendRedirect(request.getContextPath());
+            response.sendRedirect(StringUtils.defaultIfEmpty(request.getContextPath(), "/"));
         }
     }
 
@@ -110,6 +113,60 @@ public final class RedirectUtil {
         }
 
         return true;
+    }
+
+    /**
+     * Convert an absolute URL pointing back to this site into a server-local path
+     * and query, e.g. to restore a {@code SavedRequest} after login. The raw path
+     * and query are returned unchanged, so URL encoding is preserved.
+     *
+     * <p>The URL must use the configured protocol, host and port, carry no user
+     * information and stay within {@code contextPath}. Paths that are not
+     * normalized (dot segments or {@code //}), or that contain {@code ;} or an encoded
+     * {@code %}, {@code .}, {@code /}, {@code ;} or {@code \}, are rejected rather than
+     * interpreted. Spring Security's {@code StrictHttpFirewall} already rejects such
+     * request paths, so this does not affect legitimate requests.</p>
+     *
+     * @param redirectUrl  the absolute URL (may be {@code null}).
+     * @param siteHost     the configured site host, e.g. {@code www.example.org}.
+     * @param siteProtocol the configured site protocol, e.g. {@code https}.
+     * @param sitePort     the configured site port.
+     * @param contextPath  the servlet context path, or an empty string for the root context.
+     * @return the server-local path and query, or {@code null} if the URL is not acceptable.
+     */
+    public static String toRelativeRedirect(String redirectUrl, String siteHost, String siteProtocol,
+                                            Integer sitePort, String contextPath) {
+        if (StringUtils.isEmpty(redirectUrl) || StringUtils.isEmpty(siteHost)
+            || sitePort == null || contextPath == null) {
+            return null;
+        }
+
+        try {
+            URI uri = new URI(redirectUrl);
+            String scheme = uri.getScheme();
+            if (!siteHost.equalsIgnoreCase(uri.getHost())
+                || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                || !scheme.equalsIgnoreCase(siteProtocol) || uri.getRawUserInfo() != null) {
+                return null;
+            }
+            int port = uri.getPort() != -1 ? uri.getPort() : ("https".equalsIgnoreCase(scheme) ? 443 : 80);
+
+            String path = uri.getRawPath();
+            if (port != sitePort || StringUtils.isEmpty(path)
+                || !path.equals(uri.normalize().getRawPath())
+                || AMBIGUOUS_PATH_CHARACTERS.matcher(path).find()
+                || !(contextPath.isEmpty() || path.equals(contextPath) || path.startsWith(contextPath + "/"))) {
+                return null;
+            }
+
+            // The path is known to start with "/". Appending the rest to a constant "/" yields the
+            // same string, but lets static analysis (CodeQL) see that the input cannot choose the
+            // redirect host. A case-insensitive host check alone is not recognised as such.
+            String query = uri.getRawQuery();
+            return "/" + path.substring(1) + (query == null ? "" : "?" + query);
+        } catch (URISyntaxException e) {
+            return null;
+        }
     }
 
     /**

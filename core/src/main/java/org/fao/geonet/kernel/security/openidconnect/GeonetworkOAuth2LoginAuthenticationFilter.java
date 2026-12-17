@@ -26,6 +26,8 @@ import org.apache.commons.lang.LocaleUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.fao.geonet.constants.Geonet;
 import org.fao.geonet.kernel.security.RedirectUtil;
+import org.fao.geonet.kernel.setting.SettingManager;
+import org.fao.geonet.kernel.setting.Settings;
 import org.fao.geonet.utils.Log;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.event.InteractiveAuthenticationSuccessEvent;
@@ -38,8 +40,8 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
-import org.springframework.util.MultiValueMap;
-import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.security.web.savedrequest.RequestCache;
+import org.springframework.security.web.savedrequest.SavedRequest;
 
 import javax.servlet.FilterChain;
 import javax.servlet.ServletException;
@@ -57,6 +59,12 @@ public class GeonetworkOAuth2LoginAuthenticationFilter extends OAuth2LoginAuthen
 
     @Autowired
     OAuth2SecurityProviderUtil oAuth2SecurityProviderUtil;
+
+    @Autowired
+    RequestCache requestCache;
+
+    @Autowired
+    SettingManager settingManager;
 
     public GeonetworkOAuth2LoginAuthenticationFilter(ClientRegistrationRepository clientRegistrationRepository, OAuth2AuthorizedClientService authorizedClientService) {
         super(clientRegistrationRepository, authorizedClientService);
@@ -116,10 +124,21 @@ public class GeonetworkOAuth2LoginAuthenticationFilter extends OAuth2LoginAuthen
         try{
             SecurityContextHolder.getContext().setAuthentication(authResult);
 
-
-            //cf GN keycloak
-            String redirectURL = findQueryParameter(request, "redirectUrl");
-            RedirectUtil.sendSafeRedirect(request, response, redirectURL);
+            // The request was saved by GeonetworkOidcPreAuthActionsLoginFilter before the OIDC login.
+            String redirectUrl = null;
+            SavedRequest savedRequest = requestCache.getRequest(request, response);
+            if (savedRequest != null) {
+                // Removing the saved request keeps the current request headers.
+                requestCache.removeRequest(request, response);
+                redirectUrl = RedirectUtil.toRelativeRedirect(savedRequest.getRedirectUrl(),
+                    settingManager.getValue(Settings.SYSTEM_SERVER_HOST),
+                    settingManager.getValue(Settings.SYSTEM_SERVER_PROTOCOL),
+                    settingManager.getServerPort(), request.getContextPath());
+                if (redirectUrl == null) {
+                    Log.warning(Geonet.SECURITY, "Refused saved request redirect after OIDC login. Redirected to context home instead.");
+                }
+            }
+            RedirectUtil.sendSafeRedirect(request, response, redirectUrl);
 
             // Set users preferred locale if it exists. - cf. keycloak
             String localeString = oidcUser.getLocale();
@@ -151,27 +170,6 @@ public class GeonetworkOAuth2LoginAuthenticationFilter extends OAuth2LoginAuthen
         }
 
 
-    }
-
-    // given a request and URL parameter name, find its value.
-    // returns null if not found.
-    String findQueryParameter(HttpServletRequest request, String parmName) {
-        if (request.getQueryString() == null) {
-            return null;
-        }
-        try {
-            String uri = request.getContextPath() + "?" + request.getQueryString();
-            MultiValueMap<String, String> parameters =
-                UriComponentsBuilder.fromUriString(uri).build().getQueryParams();
-
-            if (!parameters.containsKey(parmName)) {
-                return null;
-            }
-            String result = parameters.getFirst(parmName);
-            return result;
-        } catch (Exception e) {
-            return null;
-        }
     }
 
 }
