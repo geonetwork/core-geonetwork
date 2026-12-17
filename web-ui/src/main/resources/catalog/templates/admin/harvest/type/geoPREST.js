@@ -21,6 +21,7 @@ var gnHarvestergeoPREST = {
             },
             "content":   {
               "validate": "NOVALIDATION",
+              "saveValidationStatus": false,
               "importxslt": "none"
             },
             "options":   {
@@ -73,6 +74,7 @@ var gnHarvestergeoPREST = {
                 + '  </options>'
                 + '  <content>'
                 + '    <validate>' + h.content.validate + '</validate>'
+                + '    <saveValidationStatus>' + (h.content.saveValidationStatus === true) + '</saveValidationStatus>'
                 + '    <importxslt>' + _.escape(h.content.importxslt) + '</importxslt>'
                 + '  </content>'
                 + $scope.buildResponseGroup(h)

@@ -1,5 +1,5 @@
 //=============================================================================
-//===	Copyright (C) 2001-2025 Food and Agriculture Organization of the
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===	and United Nations Environment Programme (UNEP)
 //===
@@ -243,6 +243,7 @@ public class DatabaseHarvesterParams extends AbstractParams {
         copy.icon = icon;
 
         copy.setValidate(getValidate());
+        copy.setSaveValidationStatus(isSaveValidationStatus());
 
         return copy;
     }

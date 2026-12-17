@@ -1,19 +1,25 @@
-/**
- * Copyright (C) 2013 GeoNetwork
- *
- * This file is part of GeoNetwork
- *
- * GeoNetwork is free software: you can redistribute it and/or modify it under the terms of the GNU
- * General Public License as published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
- *
- * GeoNetwork is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
- * even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License along with GeoNetwork.  If not,
- * see <http://www.gnu.org/licenses/>.
- */
+//=============================================================================
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
+//===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
+//===	and United Nations Environment Programme (UNEP)
+//===
+//===	This program is free software; you can redistribute it and/or modify
+//===	it under the terms of the GNU General Public License as published by
+//===	the Free Software Foundation; either version 2 of the License, or (at
+//===	your option) any later version.
+//===
+//===	This program is distributed in the hope that it will be useful, but
+//===	WITHOUT ANY WARRANTY; without even the implied warranty of
+//===	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+//===	General Public License for more details.
+//===
+//===	You should have received a copy of the GNU General Public License
+//===	along with this program; if not, write to the Free Software
+//===	Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301, USA
+//===
+//===	Contact: Jeroen Ticheler - FAO - Viale delle Terme di Caracalla 2,
+//===	Rome - Italy. email: geonetwork@osgeo.org
+//==============================================================================
 
 package org.fao.geonet.services.harvesting.notifier;
 
@@ -108,7 +114,7 @@ public class SendNotification {
                 htmlMessage = htmlMessage.replace("$$errorMsg$$", errorMsg);
 
                 String[] values = new String[]{"total", "added", "updated",
-                    "removed", "unchanged", "unretrievable", "doesNotValidate"};
+                    "removed", "unchanged", "unretrievable", "doesNotValidate", "invalidMetadata"};
 
                 for (String value : values) {
                     htmlMessage = replace(result, htmlMessage, value);
@@ -135,7 +141,7 @@ public class SendNotification {
 
                     String[] values = new String[]{"total", "added", "updated",
                         "removed", "unchanged", "unretrievable",
-                        "doesNotValidate"};
+                        "doesNotValidate", "invalidMetadata"};
 
                     for (String value : values) {
                         htmlMessage = replace(result, htmlMessage, value);
@@ -149,7 +155,7 @@ public class SendNotification {
 
                     String[] values = new String[]{"total", "added", "updated",
                         "removed", "unchanged", "unretrievable",
-                        "doesNotValidate"};
+                        "doesNotValidate", "invalidMetadata"};
 
                     for (String value : values) {
                         htmlMessage = replace(result, htmlMessage, value);
