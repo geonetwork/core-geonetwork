@@ -76,6 +76,16 @@
       <directiveAttributes data-thesaurus-key="external.theme.httpinspireeceuropaeumetadatacodelistLimitationsOnPublicAccess-LimitationsOnPublicAccess"
                            data-thesaurus-concept-id-attribute="codeSpace"/>
     </for>
+
+    4) Only allow values from the thesaurus. The value is displayed as a tag, typed text
+    not selected from the thesaurus is discarded and removing the tag clears the field
+    and the concept identifier. The concept identifier field is hidden.
+    <for name="gmd:useLimitation"
+         use="data-gn-keyword-picker">
+      <directiveAttributes data-thesaurus-key="external.theme.httpinspireeceuropaeumetadatacodelistLimitationsOnPublicAccess-LimitationsOnPublicAccess"
+                           data-thesaurus-concept-id-attribute="xlinkCOLONhref"
+                           data-allow-free-text="false"/>
+    </for>
     -->
 
     <!-- Example configuration to use the anchor switcher directive
