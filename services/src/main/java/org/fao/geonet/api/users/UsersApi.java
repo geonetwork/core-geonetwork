@@ -790,7 +790,7 @@ public class UsersApi {
         )
         @PathVariable
             Integer userIdentifier,
-        @RequestParam(defaultValue = "false") //What about case where user sets it to true? indicating that does have a membership to a group right?
+        @Parameter(description = "Variable to define if user has a group membership or not")
             boolean explicitMembershipsOnly,
         @Parameter(hidden = true)
             ServletRequest request,
