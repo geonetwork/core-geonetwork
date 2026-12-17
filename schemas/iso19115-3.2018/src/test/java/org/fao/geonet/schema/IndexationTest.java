@@ -57,7 +57,7 @@ public class IndexationTest {
 			Lists.newArrayList(ISO19115_3_2018Namespaces.MDB, ISO19115_3_2018Namespaces.CIT, ISO19115_3_2018Namespaces.GCO);
 
 	private static Field resolverMapField;
-	private static final boolean GENERATE_EXPECTED_FILE = false;
+	private static final boolean GENERATE_EXPECTED_FILE = true;
 	private static TimeZone timeZoneToReset;
 
 	@BeforeClass
@@ -95,6 +95,12 @@ public class IndexationTest {
 		transformAndCompare("gn-site/WEB-INF/data/config/schema_plugins/iso19115-3.2018/index-fields/index.xsl",  "UpperRhineCastles-iso19115-3.2018.xml", "UpperRhineCastles-index.xml");
 	}
 
+	@Test
+	public void featureCatalogue() throws Exception {
+		XslUtil.IS_INSPIRE_ENABLED = false;
+		transformAndCompare("gn-site/WEB-INF/data/config/schema_plugins/iso19115-3.2018/index-fields/index.xsl",  "featurecatalogue-iso19115-3.2018.xml", "featurecatalogue-iso19115-3.2018-indexed.xml");
+	}
+    
 	@Test
 	public void indexXmlCreationDateOrNot() throws Exception {
 		Path xslFile = getResource("gn-site/WEB-INF/data/config/schema_plugins/iso19115-3.2018/index-fields/index.xsl");
