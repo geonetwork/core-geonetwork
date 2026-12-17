@@ -46,6 +46,7 @@
     "gnViewerSettings",
     "gnGlobalSettings",
     "gnSearchSettings",
+    "gnUrlUtils",
     function (
       gnOwsCapabilities,
       gnEsriUtils,
@@ -57,7 +58,8 @@
       Metadata,
       gnViewerSettings,
       gnGlobalSettings,
-      gnSearchSettings
+      gnSearchSettings,
+      gnUrlUtils
     ) {
       return {
         restrict: "A",
@@ -84,9 +86,8 @@
               getCapLayer.capRequest = $scope.capability.Request;
 
               //check if proxy is needed
-              var url = $scope.url.split("/");
+              var url = gnUrlUtils.getHostUrl($scope.url);
               getCapLayer.useProxy = false;
-              url = url[0] + "/" + url[1] + "/" + url[2] + "/";
               if ($.inArray(url + "#GET", gnGlobalSettings.requireProxy) >= 0) {
                 getCapLayer.useProxy = true;
               }
