@@ -1067,9 +1067,14 @@
                   } else if (
                     tileEvent.image &&
                     tileEvent.image.getImage &&
-                    tileEvent.image.getImage().src
+                    tileEvent.image.getImage().getAttribute("src")
                   ) {
-                    url = tileEvent.image.getImage().src;
+                    // Use the attribute, not the resolved src property, so
+                    // that a proxied URL still starts with proxyUrl and can
+                    // be shown as the original GetMap URL.
+                    url = gnGlobalSettings.getNonProxifiedUrl(
+                      tileEvent.image.getImage().getAttribute("src")
+                    );
                   }
 
                   var layer =
