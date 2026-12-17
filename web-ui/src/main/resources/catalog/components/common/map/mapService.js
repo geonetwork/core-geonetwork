@@ -908,8 +908,7 @@
               ) {
                 return src;
               }
-              var parts = src.split("/");
-              var host = parts[0] + "/" + parts[1] + "/" + parts[2] + "/";
+              var host = gnUrlUtils.getHostUrl(src);
               var requireProxy = gnGlobalSettings.requireProxy || [];
               if (
                 options.useProxy === true ||
@@ -1678,8 +1677,7 @@
                     defer.reject(o);
                   } else {
                     //check if proxy is needed
-                    var _url = url.split("/");
-                    _url = _url[0] + "/" + _url[1] + "/" + _url[2] + "/";
+                    var _url = gnUrlUtils.getHostUrl(url);
                     if (
                       $.inArray(_url + "#GET", gnGlobalSettings.requireProxy) >= 0 &&
                       url.indexOf(gnGlobalSettings.proxyUrl) != 0
