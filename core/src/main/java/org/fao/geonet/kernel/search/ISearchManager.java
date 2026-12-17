@@ -66,6 +66,10 @@ public interface ISearchManager {
                          boolean reset,
                          String bucket) throws Exception;
 
+    /**
+     * Returns the database change date of every indexed record, keyed by the
+     * metadata internal identifier.
+     */
     Map<String, String> getDocsChangeDate() throws Exception;
 
     ISODate getDocChangeDate(String mdId) throws Exception;
