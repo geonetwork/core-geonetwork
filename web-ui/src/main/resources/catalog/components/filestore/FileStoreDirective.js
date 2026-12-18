@@ -254,7 +254,14 @@
             scope.fileTypes = scope.fileTypes || "*.*";
             scope.visibility = scope.visibility || "public";
 
+            scope.isValidUrl = function () {
+              return gnUrlUtils.isValid(scope.url);
+            };
+
             scope.uploadFromUrl = function () {
+              if (!scope.isValidUrl()) {
+                return;
+              }
               var params = gnUrlUtils.toKeyValue({
                 url: scope.url,
                 visibility: scope.visibility
