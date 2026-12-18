@@ -875,8 +875,10 @@
    */
   module.directive("gnMetadataBatchDelete", [
     "$translate",
+    "$rootScope",
     "gnMetadataActions",
-    function ($translate, gnMetadataActions) {
+    "gnUtilityService",
+    function ($translate, $rootScope, gnMetadataActions, gnUtilityService) {
       return {
         restrict: "A",
         replace: false,
@@ -903,13 +905,37 @@
 
           scope.deleteMd = function () {
             return gnMetadataActions.deleteMd(null, scope.selectionBucket).then(
-              function () {
+              function (response) {
+                var report = response.data;
                 scope.$emit("MetadataDeleted");
-                scope.$emit("StatusUpdated", {
-                  msg: $translate.instant("metadataDeletedWithNoErrors"),
-                  timeout: 2,
-                  type: "success"
-                });
+
+                if (report.numberOfRecordsProcessed === report.numberOfRecords) {
+                  scope.$emit("StatusUpdated", {
+                    msg: $translate.instant("metadataDeletedWithNoErrors"),
+                    timeout: 2,
+                    type: "success"
+                  });
+                  return;
+                }
+
+                // Some records were not deleted, show the report.
+                // The confirm dialog scope is destroyed when it closes, so use a new one.
+                var reportScope = $rootScope.$new();
+                reportScope.processReport = report;
+                gnUtilityService.openModal(
+                  {
+                    title: $translate.instant("metadataDeletedWithErrors", {
+                      deleted: report.numberOfRecordsProcessed,
+                      total: report.numberOfRecords
+                    }),
+                    content: '<div gn-batch-report="processReport"></div>',
+                    onCloseCallback: function () {
+                      reportScope.$destroy();
+                    }
+                  },
+                  reportScope,
+                  "MetadataDeleteReportClosed"
+                );
               },
               function () {
                 scope.$emit("MetadataDeleted");

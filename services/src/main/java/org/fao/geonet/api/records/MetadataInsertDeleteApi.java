@@ -283,30 +283,36 @@ public class MetadataInsertDeleteApi {
                     try {
                         UserUtil.checkUserProfileLevel(userSession, settingManager, roleHierarchy, Settings.METADATA_PUBLISHED_DELETE_USERPROFILE, Profile.Editor, "delete published metadata");
                     } catch (NotAllowedException ex) {
-                        report.addMetadataInfos(metadata, ex.getMessage());
+                        report.addMetadataError(metadata, ex.getMessage());
                         continue;
                     }
                 }
 
+                // Report a record that fails (eg. vetoed by a MetadataPreRemove listener) and go on with the others
+                try {
+                    MetadataPreRemove preRemoveEvent = new MetadataPreRemove(metadata);
+                    ApplicationContextHolder.get().publishEvent(preRemoveEvent);
 
-                MetadataPreRemove preRemoveEvent = new MetadataPreRemove(metadata);
-                ApplicationContextHolder.get().publishEvent(preRemoveEvent);
+                    if (metadata.getDataInfo().getType() != MetadataType.SUB_TEMPLATE
+                        && metadata.getDataInfo().getType() != MetadataType.TEMPLATE_OF_SUB_TEMPLATE && withBackup) {
+                        MEFLib.backupRecord(metadata, context);
+                    }
 
-                if (metadata.getDataInfo().getType() != MetadataType.SUB_TEMPLATE
-                    && metadata.getDataInfo().getType() != MetadataType.TEMPLATE_OF_SUB_TEMPLATE && withBackup) {
-                    MEFLib.backupRecord(metadata, context);
+                    store.delResources(context, metadata.getUuid());
+
+                    RecordDeletedEvent recordDeletedEvent = triggerDeletionEvent(request, String.valueOf(metadata.getId()));
+                    metadataManager.deleteMetadata(context, String.valueOf(metadata.getId()), DirectDeletionSubmitter.INSTANCE);
+                    recordDeletedEvent.publish(ApplicationContextHolder.get());
+
+                    report.incrementProcessedRecords();
+                    report.addMetadataId(metadata.getId());
+                } catch (Exception e) {
+                    Log.warning(LOGGER, String.format("Record '%s' not deleted: %s", uuid, e.getMessage()), e);
+                    report.addMetadataError(metadata, e.getMessage() != null ? e.getMessage() : e.toString());
                 }
-
-                store.delResources(context, metadata.getUuid());
-
-                RecordDeletedEvent recordDeletedEvent = triggerDeletionEvent(request, String.valueOf(metadata.getId()));
-                metadataManager.deleteMetadata(context, String.valueOf(metadata.getId()), DirectDeletionSubmitter.INSTANCE);
-                recordDeletedEvent.publish(ApplicationContextHolder.get());
-
-                report.incrementProcessedRecords();
-                report.addMetadataId(metadata.getId());
             }
         }
+        report.setTotalRecords(records.size());
         report.close();
         return report;
     }
