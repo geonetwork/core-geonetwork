@@ -646,6 +646,7 @@ public class KeywordsApi {
             throw new IllegalArgumentException("Thesaurus file not found --> " + thesaurus);
 
         response.setContentType("text/xml");
+        response.setContentLengthLong(directoryFile.toFile().length());
         response.setHeader("Content-Disposition", "attachment;filename=" + directoryFile.getFileName());
         ServletOutputStream out = response.getOutputStream();
         try (BufferedReader reader1 = new BufferedReader(new InputStreamReader(new FileInputStream(directoryFile.toFile()), StandardCharsets.UTF_8))) {
