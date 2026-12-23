@@ -790,6 +790,11 @@ public class UsersApi {
         )
         @PathVariable
             Integer userIdentifier,
+        @Parameter(
+            description = "Return only explicit group memberships instead of all groups for administrators."
+        )
+        @RequestParam(defaultValue = "false")
+            boolean explicitMembershipsOnly,
         @Parameter(hidden = true)
             ServletRequest request,
         @Parameter(hidden = true)
@@ -812,7 +817,7 @@ public class UsersApi {
 
             List<UserGroup> userGroups;
 
-            if (Profile.Administrator.equals(myProfile) && userProfile.equals(Profile.Administrator.name())) {
+            if (!explicitMembershipsOnly && Profile.Administrator.equals(myProfile) && userProfile.equals(Profile.Administrator.name())) {
                 // Return all groups for administrator.
                 // TODO: Check if a better option returning instead of UserGroup a customised GroupDTO
                 // containing all group properties and user profile

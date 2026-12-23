@@ -347,14 +347,20 @@
             $scope.userIsEnabled = data.enabled;
 
             // Load user group and then select user
-            $http.get("../api/users/" + u.id + "/groups").then(
-              function (response) {
-                $scope.userGroups = response.data;
-              },
-              function (response) {
-                // TODO
-              }
-            );
+            $http
+              .get("../api/users/" + u.id + "/groups", {
+                params: {
+                  explicitMembershipsOnly: true
+                }
+              })
+              .then(
+                function (response) {
+                  $scope.userGroups = response.data;
+                },
+                function (response) {
+                  // TODO
+                }
+              );
 
             // Load user changes
             gnAuditableService.getEntityHistory("user", u.id).then(
@@ -562,12 +568,6 @@
         // Switch the profile (AFA a watch on userIsAdmin does not work).
         if (checked) {
           $scope.userIsAdmin = !$scope.userIsAdmin;
-          angular.forEach(profiles, function (p) {
-            $scope.groupsByProfile[p] = [];
-          });
-          angular.forEach(groupTypesWithoutProfiles, function (t) {
-            $scope.groupsWithoutProfilesByType[t] = [];
-          });
         }
         $scope.userUpdated = true;
         if ($scope.userIsAdmin) {
