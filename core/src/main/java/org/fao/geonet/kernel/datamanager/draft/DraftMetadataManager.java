@@ -87,7 +87,7 @@ public class DraftMetadataManager extends BaseMetadataManager implements IMetada
             }
 
             deleteMetadataFromDB(context, metadataId);
-            getSearchManager().deleteByUuid(findOne.getUuid(), submitter);
+            getSearchManager().deleteByQuery(String.format("+id:%s", findOne.getId()), submitter);
         } else {
             getSearchManager().deleteByQuery(String.format("+id:%s", metadataId), submitter);
         }
