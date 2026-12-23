@@ -237,6 +237,15 @@ public class KeywordsApiTest extends AbstractServiceIntegrationTest {
             "taxref.csv", scheme.getChildText("title", NAMESPACE_DC));
     }
 
+    @Test
+    public void testContentLength() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/srv/api/registries/vocabularies/local.theme.codelist_unit_distance");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        invoker.invoke(request, response);
+        assertTrue(response.getContentLengthLong() > 0);
+        assertEquals(response.getContentAsByteArray().length, response.getContentLengthLong());
+    }
+
     // see finally block in #testImportOntologyToSkos
     // this is required to locate the file to be deleted.
     @Autowired
