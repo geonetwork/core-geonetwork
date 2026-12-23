@@ -22,6 +22,7 @@ var gnHarvesteroaipmh = {
             },
             "content":   {
               "validate": "NOVALIDATION",
+              "saveValidationStatus": false,
               "translateContent": false,
               "translateContentLangs": "",
               "translateContentFields": ""
@@ -85,6 +86,7 @@ var gnHarvesteroaipmh = {
                 + '  </options>'
                 + '  <content>'
                 + '    <validate>' + h.content.validate + '</validate>'
+                + '    <saveValidationStatus>' + (h.content.saveValidationStatus === true) + '</saveValidationStatus>'
                 + '    <translateContent>' + _.escape(h.content.translateContent) + '</translateContent>'
                 + '    <translateContentLangs>' + _.escape(h.content.translateContentLangs) + '</translateContentLangs>'
                 + '    <translateContentFields>' + _.escape(h.content.translateContentFields) + '</translateContentFields>'

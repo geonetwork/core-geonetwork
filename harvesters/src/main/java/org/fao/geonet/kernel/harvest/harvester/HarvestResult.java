@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2001-2016 Food and Agriculture Organization of the
+ * Copyright (C) 2001-2026 Food and Agriculture Organization of the
  * United Nations (FAO-UN), United Nations World Food Programme (WFP)
  * and United Nations Environment Programme (UNEP)
  *
@@ -61,4 +61,6 @@ public class HarvestResult {
     public int thumbnailsFailed;        // = number of thumbnail creation which failed
     /** Number of metadata managed by other harvester. */
     public int managedByOtherHarvester;
+    /** Number of metadata added or updated whose stored validation status is invalid (not rejected, unlike doesNotValidate). */
+    public int invalidMetadata;
 }

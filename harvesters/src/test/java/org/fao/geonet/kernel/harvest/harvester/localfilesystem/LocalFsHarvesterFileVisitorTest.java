@@ -24,9 +24,13 @@
 package org.fao.geonet.kernel.harvest.harvester.localfilesystem;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
@@ -40,7 +44,6 @@ import org.fao.geonet.Logger;
 import org.fao.geonet.domain.Metadata;
 import org.fao.geonet.kernel.DataManager;
 import org.fao.geonet.kernel.HarvestValidationEnum;
-import org.fao.geonet.kernel.SchemaManager;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
 import org.fao.geonet.kernel.harvest.harvester.AbstractParams;
 import org.fao.geonet.kernel.harvest.harvester.HarvestResult;
@@ -68,6 +71,7 @@ public class LocalFsHarvesterFileVisitorTest {
     private IMetadataUtils repo;
     private LocalFilesystemParams params;
     private LocalFsHarvesterFileVisitor visitor;
+    private LocalFilesystemHarvester harvester;
 
     @Before
     public void setUp() throws Exception {
@@ -88,42 +92,45 @@ public class LocalFsHarvesterFileVisitorTest {
         params.setUuid("harvester-uuid");
         params.setImportXslt("none");
 
-        LocalFilesystemHarvester harvester = mock(LocalFilesystemHarvester.class);
+        harvester = mock(LocalFilesystemHarvester.class);
         when(harvester.getLogger()).thenReturn(mock(Logger.class));
 
         visitor = new LocalFsHarvesterFileVisitor(new AtomicBoolean(false), context, params, harvester);
     }
 
     @Test
-    public void invalidCollidingRecordWithSkipPolicyIsSkippedNotValidated() throws Exception {
+    public void collidingRecordWithSkipPolicyIsSkippedNotValidated() throws Exception {
         params.setOverrideUuid(AbstractParams.OverrideUuid.SKIP);
-        givenAValidationThatFailsWhenReached();
+        params.setValidate(HarvestValidationEnum.XSDVALIDATION);
         Element md = givenARecord();
         givenCollisionFromAnotherSource();
 
         visitor.processXmlData(FILE, md);
 
+        // Records are validated by the harvester's addMetadata / updateMetadata: a skipped record never gets there.
+        verify(harvester, never()).updateMetadata(any(), any(), any(), any(), any(), any(), anyBoolean());
+        verify(harvester, never()).addMetadata(any(), any(), any(), any(), any(), any(), any(), anyBoolean());
         HarvestResult result = harvestResult();
-        assertEquals("A colliding SKIP record must not be validated (see #9432)",
-            0, result.doesNotValidate);
-        assertEquals("A colliding SKIP record must be counted as skipped",
-            1, result.uuidSkipped);
+        assertEquals("A colliding SKIP record must be counted as skipped", 1, result.uuidSkipped);
+        assertEquals(0, result.doesNotValidate);
     }
 
     @Test
-    public void invalidCollidingRecordWithNonSkipPolicyIsStillValidated() throws Exception {
+    public void collidingRecordRejectedByValidationIsNotCountedAsUpdated() throws Exception {
         params.setOverrideUuid(AbstractParams.OverrideUuid.OVERRIDE);
-        givenAValidationThatFailsWhenReached();
+        params.setValidate(HarvestValidationEnum.XSDVALIDATION);
         Element md = givenARecord();
         givenCollisionFromAnotherSource();
+        // The harvester validates the record and rejects it.
+        when(harvester.updateMetadata(any(), eq(EXISTING_ID), any(), any(), any(), any(), eq(true))).thenReturn(false);
 
         visitor.processXmlData(FILE, md);
 
+        verify(harvester).updateMetadata(any(), eq(EXISTING_ID), any(), any(), any(), any(), eq(true));
         HarvestResult result = harvestResult();
-        assertEquals("A non-SKIP collision must still be validated and, being invalid, rejected",
-            1, result.doesNotValidate);
-        assertEquals("A record rejected by validation must not be skipped",
-            0, result.uuidSkipped);
+        assertEquals(0, result.updatedMetadata);
+        assertEquals(0, result.uuidSkipped);
+        assertTrue(visitor.getListOfRecordsToIndex().isEmpty());
     }
 
     private Element givenARecord() throws Exception {
@@ -139,18 +146,6 @@ public class LocalFsHarvesterFileVisitorTest {
         Metadata existing = new Metadata();
         existing.getHarvestInfo().setUuid("other-source");
         when(repo.findOne(EXISTING_ID)).thenReturn(existing);
-    }
-
-    /**
-     * Configures XSD validation backed by a {@link SchemaManager} that always throws, so validation
-     * fails whenever it is actually reached. The tests assert on the resulting counters to prove
-     * whether validation ran.
-     */
-    private void givenAValidationThatFailsWhenReached() {
-        params.setValidate(HarvestValidationEnum.XSDVALIDATION);
-        SchemaManager schemaManager = mock(SchemaManager.class);
-        when(schemaManager.autodetectSchema(any())).thenThrow(new IllegalStateException("invalid metadata"));
-        when(context.getBean(SchemaManager.class)).thenReturn(schemaManager);
     }
 
     private HarvestResult harvestResult() throws Exception {
