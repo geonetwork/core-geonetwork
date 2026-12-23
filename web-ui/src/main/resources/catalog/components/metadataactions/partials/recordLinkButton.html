@@ -6,6 +6,7 @@
   data-ng-class="{'btn btn-default btn-sm': !isDropDown || iconMode === 'only'}"
   class="text-wrap {{btnClass}}"
   data-ng-click="service.doAction(mainType, link, record)"
+  title="{{(service.getLabel(mainType, type || 'onlines') | translate) + (link.locTitle ? ': ' + link.locTitle : '')}}"
 >
   <i
     class="fa"
@@ -36,6 +37,7 @@
   data-ng-class="{'btn btn-default btn-sm': !isDropDown || iconMode === 'only'}"
   class="{{btnClass}}"
   data-ng-href="{{link.url}}"
+  title="{{(service.getLabel(null, type || 'onlines') | translate) + (link.locTitle ? ': ' + link.locTitle : '')}}"
 >
   <i class="fa" data-ng-if="iconMode !== 'none'" data-ng-class="icon"></i>
   <span class="visible-lg-*">
