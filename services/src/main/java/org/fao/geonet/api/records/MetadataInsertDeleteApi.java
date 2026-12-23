@@ -283,14 +283,18 @@ public class MetadataInsertDeleteApi {
                     try {
                         UserUtil.checkUserProfileLevel(userSession, settingManager, roleHierarchy, Settings.METADATA_PUBLISHED_DELETE_USERPROFILE, Profile.Editor, "delete published metadata");
                     } catch (NotAllowedException ex) {
-                        report.addMetadataInfos(metadata, ex.getMessage());
+                        report.addMetadataError(metadata, ex.getMessage());
                         continue;
                     }
                 }
 
-
-                MetadataPreRemove preRemoveEvent = new MetadataPreRemove(metadata);
-                ApplicationContextHolder.get().publishEvent(preRemoveEvent);
+                // A listener can veto the deletion: report it and go on with the other records
+                try {
+                    ApplicationContextHolder.get().publishEvent(new MetadataPreRemove(metadata));
+                } catch (Exception e) {
+                    report.addMetadataError(metadata, e);
+                    continue;
+                }
 
                 if (metadata.getDataInfo().getType() != MetadataType.SUB_TEMPLATE
                     && metadata.getDataInfo().getType() != MetadataType.TEMPLATE_OF_SUB_TEMPLATE && withBackup) {
@@ -307,6 +311,7 @@ public class MetadataInsertDeleteApi {
                 report.addMetadataId(metadata.getId());
             }
         }
+        report.setTotalRecords(records.size());
         report.close();
         return report;
     }
