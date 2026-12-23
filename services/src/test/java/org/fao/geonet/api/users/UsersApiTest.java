@@ -678,7 +678,9 @@ public class UsersApiTest extends AbstractServiceIntegrationTest {
         user.setUsername(admin.getUsername());
         user.setName("updated");
         user.setProfile(Profile.Editor.toString());
-        user.setGroupsEditor(Collections.singletonList("2"));
+         // Different profile in the shared group, to detect changes in the user groups
+        user.setGroupsRegisteredUser(Collections.singletonList(
+            String.valueOf(_groupRepo.findByName("sample").getId())));
         user.setEmail(Collections.singletonList("other@mail.com"));
         user.setEnabled(true);
 
