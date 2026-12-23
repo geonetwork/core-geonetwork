@@ -31,6 +31,8 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -117,6 +119,70 @@ public class RedirectUtilTest {
             "www.example.org", "https", null));
     }
 
+    private static final String SITE = "https://catalog.example.org";
+
+    private static String toRelative(String url) {
+        return RedirectUtil.toRelativeRedirect(url, "catalog.example.org", "https", 443, "/geonetwork");
+    }
+
+    @Test
+    public void absoluteUrlsAreConvertedWithoutChangingEncoding() {
+        String[] targets = {
+            "/geonetwork", "/geonetwork/", "/geonetwork/srv/eng/admin.console?tab=settings",
+            "/geonetwork/srv/api/records/uuid/attachments/r%C3%A9sum%C3%A9%20report.pdf"
+                + "?download=true&name=a%2Fb%2520&empty="
+        };
+        for (String target : targets) {
+            assertEquals(target, toRelative(SITE + target));
+        }
+        assertEquals("/geonetwork/srv/eng/catalog.search",
+            toRelative("https://catalog.example.org:443/geonetwork/srv/eng/catalog.search"));
+        assertEquals("/geonetwork/srv/eng/catalog.search", RedirectUtil.toRelativeRedirect(
+            SITE + "/geonetwork/srv/eng/catalog.search", "Catalog.Example.org", "HTTPS", 443, "/geonetwork"));
+    }
+
+    @Test
+    public void urlsFromAnotherOriginOrMalformedAreRejected() {
+        String[] urls = {
+            null, "", SITE, SITE + "?tab=settings", "/geonetwork/srv/eng/admin.console",
+            "https://external.example.org/geonetwork", "http://catalog.example.org/geonetwork",
+            "https://catalog.example.org:8443/geonetwork", "//catalog.example.org/geonetwork",
+            "https://user@catalog.example.org/geonetwork", "https://catalog.example.org//external.example.org",
+            SITE + "/geonetwork\\other", SITE + "/geonetwork/%zz", SITE + "/geonetwork bad",
+            "https://[invalid/geonetwork", "https:/geonetwork",
+            "ftp://catalog.example.org/geonetwork", "javascript:alert(1)"
+        };
+        for (String url : urls) {
+            assertNull(url, toRelative(url));
+        }
+    }
+
+    @Test
+    public void pathsOutsideServletContextOrAmbiguousAreRejected() {
+        String[] paths = {
+            "/another-application", "/geonetwork-other", "/geonetwork-other/srv/eng/admin.console",
+            "/geonetwork/../another-application", "/geonetwork/srv/../../another-application",
+            "/geonetwork/./srv/eng/admin.console", "/geonetwork//srv/eng/admin.console",
+            "/geonetwork/%2e%2e/another-application", "/geonetwork/%2E./another-application",
+            "/geonetwork/%2fanother-application", "/geonetwork/%5c..%5canother-application",
+            "/geonetwork;jsessionid=abc/srv/eng/admin.console", "/geonetwork/..;/another-application",
+            "/geonetwork/%3b/another-application", "/geonetwork/%252e%252e/another-application"
+        };
+        for (String path : paths) {
+            assertNull(path, toRelative(SITE + path));
+        }
+    }
+
+    @Test
+    public void rootContextIsSupported() {
+        assertEquals("/srv/eng/admin.console?tab=settings", RedirectUtil.toRelativeRedirect(
+            SITE + "/srv/eng/admin.console?tab=settings", "catalog.example.org", "https", 443, ""));
+        assertEquals("/", RedirectUtil.toRelativeRedirect(SITE + "/", "catalog.example.org", "https", 443, ""));
+        assertNull(RedirectUtil.toRelativeRedirect(
+            SITE + "/srv/../admin.console", "catalog.example.org", "https", 443, ""));
+        assertNull(RedirectUtil.toRelativeRedirect(
+            SITE + "/geonetwork", "catalog.example.org", "https", 443, null));
+    }
     @Test
     public void sendSafeRedirectFollowsSafeTarget() throws IOException {
         HttpServletRequest request = mock(HttpServletRequest.class);
@@ -148,5 +214,16 @@ public class RedirectUtilTest {
         RedirectUtil.sendSafeRedirect(request, response, null);
 
         verify(response).sendRedirect("/geonetwork");
+    }
+
+    @Test
+    public void sendSafeRedirectFallsBackToRootContextHome() throws IOException {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        HttpServletResponse response = mock(HttpServletResponse.class);
+        when(request.getContextPath()).thenReturn("");
+
+        RedirectUtil.sendSafeRedirect(request, response, null);
+
+        verify(response).sendRedirect("/");
     }
 }
