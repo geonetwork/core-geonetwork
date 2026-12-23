@@ -709,6 +709,11 @@ public class UsersApiTest extends AbstractServiceIntegrationTest {
         Assert.assertNotNull(unchanged);
         Assert.assertEquals(Profile.Administrator, unchanged.getProfile());
         Assert.assertTrue(unchanged.getEmailAddresses().contains("test@mail.com"));
+        
+        List<UserGroup> unchangedGroups = _userGroupRepo.findAll(hasUserId(admin.getId()));
+        Assert.assertEquals(1, unchangedGroups.size());
+        Assert.assertEquals("sample", unchangedGroups.get(0).getGroup().getName());
+        Assert.assertEquals(Profile.Editor, unchangedGroups.get(0).getProfile());
     }
 
     @Test
