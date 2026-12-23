@@ -790,7 +790,10 @@ public class UsersApi {
         )
         @PathVariable
             Integer userIdentifier,
-        @Parameter(description = "Variable to define if user has a group membership or not")
+        @Parameter(
+            description = "Return only explicit group memberships instead of all groups for administrators."
+        )
+        @RequestParam(defaultValue = "false")
             boolean explicitMembershipsOnly,
         @Parameter(hidden = true)
             ServletRequest request,
