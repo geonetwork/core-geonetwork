@@ -660,6 +660,70 @@ public class UsersApiTest extends AbstractServiceIntegrationTest {
     }
 
     @Test
+    public void userAdminCannotActOnAdministrator() throws Exception {
+        User userAdmin = _userRepo.findOneByUsername("testuser-useradmin");
+
+        // Administrator sharing a group with the user admin
+        User admin = new User();
+        admin.setUsername("testuser-admin");
+        admin.setProfile(Profile.Administrator);
+        admin.setEnabled(true);
+        admin.getEmailAddresses().add("test@mail.com");
+        _userRepo.save(admin);
+        _userGroupRepo.save(new UserGroup().setGroup(_groupRepo.findByName("sample"))
+            .setProfile(Profile.Editor).setUser(admin));
+
+        UserDto user = new UserDto();
+        user.setId(String.valueOf(admin.getId()));
+        user.setUsername(admin.getUsername());
+        user.setName("updated");
+        user.setProfile(Profile.Editor.toString());
+        user.setGroupsEditor(Collections.singletonList("2"));
+        user.setEmail(Collections.singletonList("other@mail.com"));
+        user.setEnabled(true);
+
+        this.mockMvc = MockMvcBuilders.webAppContextSetup(this.wac).build();
+        this.mockHttpSession = loginAs(userAdmin);
+
+        String url = "/srv/api/users/" + admin.getId();
+        String message = "You don't have rights to do this because the user is an administrator";
+        MediaType json = MediaType.parseMediaType("application/json");
+
+        this.mockMvc.perform(get(url).session(this.mockHttpSession).accept(json))
+            .andExpect(status().is(400))
+            .andExpect(jsonPath("$.message", is(message)));
+        this.mockMvc.perform(get(url + "/groups").session(this.mockHttpSession).accept(json))
+            .andExpect(status().is(400))
+            .andExpect(jsonPath("$.message", is(message)));
+        this.mockMvc.perform(put(url).content(new Gson().toJson(user)).contentType(API_JSON_EXPECTED_ENCODING)
+                .session(this.mockHttpSession).accept(json))
+            .andExpect(status().is(400))
+            .andExpect(jsonPath("$.message", is(message)));
+        this.mockMvc.perform(delete(url).session(this.mockHttpSession).accept(json))
+            .andExpect(status().is(400))
+            .andExpect(jsonPath("$.message", is(message)));
+
+        User unchanged = _userRepo.findOneByUsername("testuser-admin");
+        Assert.assertNotNull(unchanged);
+        Assert.assertEquals(Profile.Administrator, unchanged.getProfile());
+        Assert.assertTrue(unchanged.getEmailAddresses().contains("test@mail.com"));
+    }
+
+    @Test
+    public void userAdminCanGetNonAdministratorInGroup() throws Exception {
+        User editor = _userRepo.findOneByUsername("testuser-editor");
+
+        this.mockMvc = MockMvcBuilders.webAppContextSetup(this.wac).build();
+        this.mockHttpSession = loginAs(_userRepo.findOneByUsername("testuser-useradmin"));
+
+        String url = "/srv/api/users/" + editor.getId();
+        MediaType json = MediaType.parseMediaType("application/json");
+
+        this.mockMvc.perform(get(url).session(this.mockHttpSession).accept(json)).andExpect(status().isOk());
+        this.mockMvc.perform(get(url + "/groups").session(this.mockHttpSession).accept(json)).andExpect(status().isOk());
+    }
+
+    @Test
     public void updateUserDuplicatedUsername() throws Exception {
         User userToUpdate = _userRepo.findOneByUsername("testuser-editor");
         Assert.assertNotNull(userToUpdate);
