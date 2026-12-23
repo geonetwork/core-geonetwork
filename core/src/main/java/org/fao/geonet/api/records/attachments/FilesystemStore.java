@@ -26,6 +26,7 @@
 package org.fao.geonet.api.records.attachments;
 
 import jeeves.server.context.ServiceContext;
+import org.apache.commons.io.input.BoundedInputStream;
 import org.fao.geonet.api.exception.InputStreamLimitExceededException;
 import org.fao.geonet.api.exception.ResourceAlreadyExistException;
 import org.fao.geonet.api.exception.ResourceNotFoundException;
@@ -39,16 +40,20 @@ import org.fao.geonet.lib.Lib;
 import org.fao.geonet.utils.IO;
 import org.fao.geonet.utils.Log;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.AbstractResource;
 import org.springframework.core.io.PathResource;
 import org.springframework.core.io.Resource;
 
 import javax.annotation.Nullable;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.channels.Channels;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.FileSystem;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
@@ -145,8 +150,10 @@ public class FilesystemStore extends AbstractStore {
 
     @Override
     public ResourceHolder getResourceWithRange(ServiceContext context, String metadataUuid, MetadataResourceVisibility visibility, String resourceId, Boolean approved, long start, long end) throws Exception {
-        // For filesystem store the range is handled by spring so we just return the resource
-        return getResource(context, metadataUuid, visibility, resourceId, approved);
+        // The API streams the resource as it is: it must only contain the bytes of the range.
+        ResourceHolder holder = getResource(context, metadataUuid, visibility, resourceId, approved);
+        Path path = getResourcePath(holder.getResource(), context);
+        return new FilesystemResourceHolder(new PathRangeResource(path, start, end), holder.getMetadata());
     }
 
 
@@ -388,11 +395,15 @@ public class FilesystemStore extends AbstractStore {
     }
 
     private static class FilesystemResourceHolder implements ResourceHolder {
-        private final PathResource resource;
+        private final Resource resource;
         private final MetadataResource metadata;
 
         private FilesystemResourceHolder(Path path, final MetadataResource metadata) {
-            this.resource = new PathResource(path);
+            this(new PathResource(path), metadata);
+        }
+
+        private FilesystemResourceHolder(Resource resource, final MetadataResource metadata) {
+            this.resource = resource;
             this.metadata = metadata;
         }
 
@@ -409,6 +420,46 @@ public class FilesystemStore extends AbstractStore {
         @Override
         public void close() {
             // nothing to do
+        }
+    }
+
+    /**
+     * The bytes from {@code start} to {@code end} (inclusive) of a file.
+     */
+    static class PathRangeResource extends AbstractResource {
+        private final Path path;
+        private final long start;
+        private final long length;
+
+        PathRangeResource(Path path, long start, long end) {
+            this.path = path;
+            this.start = start;
+            this.length = end - start + 1;
+        }
+
+        @Override
+        public InputStream getInputStream() throws IOException {
+            SeekableByteChannel channel = Files.newByteChannel(path, StandardOpenOption.READ);
+            try {
+                channel.position(start);
+            } catch (IOException e) {
+                channel.close();
+                throw e;
+            }
+            return BoundedInputStream.builder()
+                .setInputStream(Channels.newInputStream(channel))
+                .setMaxCount(length)
+                .get();
+        }
+
+        @Override
+        public long contentLength() {
+            return length;
+        }
+
+        @Override
+        public String getDescription() {
+            return "Range [" + start + "-" + (start + length - 1) + "] of " + path;
         }
     }
 }
