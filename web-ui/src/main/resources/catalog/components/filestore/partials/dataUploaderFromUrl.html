@@ -12,7 +12,11 @@
       placeholder="{{'https://...'}}"
     />
     <span class="input-group-btn">
-      <button class="btn btn-primary" data-ng-click="uploadFromUrl()">
+      <button
+        class="btn btn-primary"
+        data-ng-disabled="!isValidUrl()"
+        data-ng-click="uploadFromUrl()"
+      >
         <i class="fa fa-fw fa-file-upload"></i>
       </button>
     </span>
