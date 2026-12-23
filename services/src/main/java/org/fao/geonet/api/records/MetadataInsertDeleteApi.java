@@ -288,28 +288,27 @@ public class MetadataInsertDeleteApi {
                     }
                 }
 
-                // Report a record that fails (eg. vetoed by a MetadataPreRemove listener) and go on with the others
+                // A listener can veto the deletion: report it and go on with the other records
                 try {
-                    MetadataPreRemove preRemoveEvent = new MetadataPreRemove(metadata);
-                    ApplicationContextHolder.get().publishEvent(preRemoveEvent);
-
-                    if (metadata.getDataInfo().getType() != MetadataType.SUB_TEMPLATE
-                        && metadata.getDataInfo().getType() != MetadataType.TEMPLATE_OF_SUB_TEMPLATE && withBackup) {
-                        MEFLib.backupRecord(metadata, context);
-                    }
-
-                    store.delResources(context, metadata.getUuid());
-
-                    RecordDeletedEvent recordDeletedEvent = triggerDeletionEvent(request, String.valueOf(metadata.getId()));
-                    metadataManager.deleteMetadata(context, String.valueOf(metadata.getId()), DirectDeletionSubmitter.INSTANCE);
-                    recordDeletedEvent.publish(ApplicationContextHolder.get());
-
-                    report.incrementProcessedRecords();
-                    report.addMetadataId(metadata.getId());
+                    ApplicationContextHolder.get().publishEvent(new MetadataPreRemove(metadata));
                 } catch (Exception e) {
-                    Log.warning(LOGGER, String.format("Record '%s' not deleted: %s", uuid, e.getMessage()), e);
-                    report.addMetadataError(metadata, e.getMessage() != null ? e.getMessage() : e.toString());
+                    report.addMetadataError(metadata, e);
+                    continue;
                 }
+
+                if (metadata.getDataInfo().getType() != MetadataType.SUB_TEMPLATE
+                    && metadata.getDataInfo().getType() != MetadataType.TEMPLATE_OF_SUB_TEMPLATE && withBackup) {
+                    MEFLib.backupRecord(metadata, context);
+                }
+
+                store.delResources(context, metadata.getUuid());
+
+                RecordDeletedEvent recordDeletedEvent = triggerDeletionEvent(request, String.valueOf(metadata.getId()));
+                metadataManager.deleteMetadata(context, String.valueOf(metadata.getId()), DirectDeletionSubmitter.INSTANCE);
+                recordDeletedEvent.publish(ApplicationContextHolder.get());
+
+                report.incrementProcessedRecords();
+                report.addMetadataId(metadata.getId());
             }
         }
         report.setTotalRecords(records.size());
