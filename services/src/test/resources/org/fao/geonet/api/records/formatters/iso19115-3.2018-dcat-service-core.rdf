@@ -114,14 +114,10 @@
       <dcat:contactPoint>
          <rdf:Description>
             <rdf:type rdf:resource="http://www.w3.org/2006/vcard/ns#Organization"/>
-            <vcard:org>
-               <rdf:Description>
-                  <vcard:organisation-name xml:lang="fr">Helpdesk carto du SPW (SPW - Secrétariat général - SPW Digital - Département de la
+            <vcard:organization-name xml:lang="fr">Helpdesk carto du SPW (SPW - Secrétariat général - SPW Digital - Département de la
                   Géomatique - Direction de l'Intégration des géodonnées)
 
-                </vcard:organisation-name>
-               </rdf:Description>
-            </vcard:org>
+                </vcard:organization-name>
             <vcard:hasEmail rdf:resource="mailto:helpdesk.carto@spw.wallonie.be"/>
          </rdf:Description>
       </dcat:contactPoint>
