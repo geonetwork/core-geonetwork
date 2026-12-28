@@ -241,6 +241,7 @@ public class UsersApi {
             }
 
             if (!(myUserId.equals(Integer.toString(userIdentifier))) && myProfile == Profile.UserAdmin) {
+                checkUserAdminNotActingOnAdministrator(myProfile, user.get());
 
                 //--- retrieve session user groups and check to see whether this user is
                 //--- allowed to get this info
@@ -344,6 +345,9 @@ public class UsersApi {
 
 
         if (myProfile == Profile.UserAdmin) {
+            userRepository.findById(userIdentifier)
+                .ifPresent(u -> checkUserAdminNotActingOnAdministrator(myProfile, u));
+
             final int iMyUserId = Integer.parseInt(myUserId);
             final List<Integer> groupIdsSessionUser = userGroupRepository
                 .findGroupIds(where(hasUserId(iMyUserId)));
@@ -601,6 +605,7 @@ public class UsersApi {
             throw new IllegalArgumentException(String.format("No user found with id: %s", userDto.getId()));
         }
         User user = userOptional.get();
+        checkUserAdminNotActingOnAdministrator(myProfile, user);
 
         // Check no duplicated username and if we are adding a duplicate existing name with other case combination
         List<User> usersWithUsernameIgnoreCase = userRepository.findByUsernameIgnoreCase(userDto.getUsername());
@@ -836,6 +841,7 @@ public class UsersApi {
                 }
             } else {
                 if (!(myUserId.equals(Integer.toString(userIdentifier))) && myProfile == Profile.UserAdmin) {
+                    checkUserAdminNotActingOnAdministrator(myProfile, user);
 
                     //--- retrieve session user groups and check to see whether this user is
                     //--- allowed to get this info
@@ -862,6 +868,13 @@ public class UsersApi {
 
     private List<Integer> getGroupIdsWhereUserIsUserAdmin(int userId) {
         return userGroupRepository.findGroupIds(hasUserIdAndProfile(userId, Profile.UserAdmin));
+    }
+
+    // Same rule as getUsers: administrators are out of reach for a UserAdmin
+    private void checkUserAdminNotActingOnAdministrator(Profile myProfile, User user) {
+        if (Profile.UserAdmin.equals(myProfile) && Profile.Administrator.equals(user.getProfile())) {
+            throw new IllegalArgumentException("You don't have rights to do this because the user is an administrator");
+        }
     }
 
 

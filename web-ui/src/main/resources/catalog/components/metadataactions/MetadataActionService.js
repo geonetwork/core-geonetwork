@@ -525,17 +525,15 @@
 
       this.openTransferOwnership = function (md, bucket, scope) {
         var uuid = md ? md.uuid : "";
-        var ownerId = md ? md.getOwnerId() : "";
         var groupOwner = md ? md.getGroupOwner() : "";
+        // Passed by scope and not in the HTML below, as users can edit their name
+        scope.transferRecordOwner = md ? md.recordOwner : "";
         gnUtilityService.openModal(
           {
             title: "transferOwnership",
             content:
               '<div gn-transfer-ownership="' +
               uuid +
-              '" gn-transfer-md-owner="' +
-              ownerId +
-              '" ' +
               '" gn-transfer-md-group-owner="' +
               groupOwner +
               '" ' +

@@ -716,8 +716,8 @@
    * must be provided.
    *
    * The metadata id should be the value of the gn-transfer-ownership attribute
-   * and the metadata owner id should be the value of the
-   * gn-transfer-md-owner attribute
+   * and the metadata owner name should be set in the scope
+   * as transferRecordOwner
    */
   module.directive("gnTransferOwnership", [
     "$translate",
@@ -732,7 +732,6 @@
         templateUrl:
           "../../catalog/components/metadataactions/partials/" + "transferownership.html",
         link: function (scope, element, attrs) {
-          var ownerId = parseInt(attrs["gnTransferMdOwner"]);
           var groupOwner = parseInt(attrs["gnTransferMdGroupOwner"]);
           var bucket = attrs["selectionBucket"];
           var mdUuid = attrs["gnTransferOwnership"];
@@ -741,14 +740,8 @@
           scope.userGroupDefined = false;
           scope.userGroups = null;
 
-          scope.ownerUserName = "";
+          scope.ownerUserName = scope.transferRecordOwner;
           scope.ownerGroupName = "";
-
-          if (ownerId) {
-            $http.get("../api/users/" + ownerId).then(function (response) {
-              scope.ownerUserName = response.data.username;
-            });
-          }
 
           if (groupOwner) {
             $http.get("../api/groups/" + groupOwner).then(function (response) {
