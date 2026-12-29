@@ -98,6 +98,9 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.DefaultTransactionDefinition;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -200,6 +203,8 @@ public class MetadataInsertDeleteApi {
     IMetadataValidator metadataValidator;
     @Autowired
     private GroupRepository groupRepository;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @io.swagger.v3.oas.annotations.Operation(summary = "Delete a record", description = "User MUST be able to edit the record to delete it. "
         + "By default, a backup is made in ZIP format. After that, "
@@ -292,6 +297,10 @@ public class MetadataInsertDeleteApi {
                 try {
                     ApplicationContextHolder.get().publishEvent(new MetadataPreRemove(metadata));
                 } catch (Exception e) {
+                    // The records share the transaction: if it can't be committed, no deletion is saved
+                    if (isTransactionRollbackOnly()) {
+                        throw e;
+                    }
                     report.addMetadataError(metadata, e);
                     continue;
                 }
@@ -314,6 +323,12 @@ public class MetadataInsertDeleteApi {
         report.setTotalRecords(records.size());
         report.close();
         return report;
+    }
+
+    private boolean isTransactionRollbackOnly() {
+        // MANDATORY joins the current transaction, it never starts a new one
+        return transactionManager.getTransaction(
+            new DefaultTransactionDefinition(TransactionDefinition.PROPAGATION_MANDATORY)).isRollbackOnly();
     }
 
     @io.swagger.v3.oas.annotations.Operation(summary = "Add a record", description = "Add one or more record from an XML fragment, "
