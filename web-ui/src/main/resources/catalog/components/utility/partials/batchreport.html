@@ -102,7 +102,13 @@
             <ul>
               <li data-ng-repeat="value in errors">
                 <label>{{value.message}}</label>
-                <pre data-ng-if="value.stack != ''">{{value.stack}}</pre>
+                <pre
+                  data-ng-if="value.stack != ''"
+                  style="white-space: pre-wrap; max-height: 200px; overflow: auto"
+                  tabindex="0"
+                >
+{{value.stack}}</pre
+                >
               </li>
             </ul>
           </td>

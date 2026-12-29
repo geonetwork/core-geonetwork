@@ -135,10 +135,14 @@
         ).append(element);
         element.modal();
         element.on("hidden.bs.modal", function () {
-          $(document.body).removeClass("modal-open");
           element.modal("hide");
-          $("body > .modal-backdrop").remove();
           element.remove();
+          // Another dialog may still be open: keep its backdrop and scrolling
+          var otherModalOpen = $(".modal:visible").length > 0;
+          $(document.body).toggleClass("modal-open", otherModalOpen);
+          if (!otherModalOpen) {
+            $("body > .modal-backdrop").remove();
+          }
           if (!scopeProvided) {
             newScope.$destroy();
           }
