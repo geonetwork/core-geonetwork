@@ -1,15 +1,24 @@
-<li data-ng-class="{'active': ctrl.isInSearch(ctrl.facet, ctrl.item)}">
+<li
+  class="gn-facet-item"
+  data-path="{{::ctrl.item.path | json}}"
+  data-ng-class="{'active': ctrl.isInSearch(ctrl.facet, ctrl.item)}"
+>
   <a
     href
+    role="checkbox"
+    data-control="filter"
+    aria-checked="{{ctrl.isInSearch(ctrl.facet, ctrl.item)}}"
     ng-class="ctrl.isInSearch(ctrl.facet, ctrl.item) ? 'gn-facet-checked' + (ctrl.item.inverted ? '-inverted' : '') : ''"
-    title="{{::ctrl.item.value}}"
+    title="{{::(ctrl.item | facetTooltip: (ctrl.facet.meta && ctrl.facet.meta.field) || ctrl.facet.key)}}"
     ng-click="ctrl.filter(ctrl.facet, ctrl.item)"
+    ng-keydown="ctrl.filterOnSpace($event)"
   >
     <span
       data-ng-if="ctrl.facet.meta && ctrl.facet.meta.decorator"
       data-es-facet-decorator="ctrl.facet.meta.decorator"
       data-key="ctrl.item.value"
     ></span>
+    <span class="sr-only" ng-if="ctrl.item.inverted" translate>allValuesExcept</span>
     {{::ctrl.item.count}} {{::ctrl.item.value | facetTranslator: (ctrl.facet.meta &&
     ctrl.facet.meta.field) || ctrl.facet.key | capitalize}}
   </a>

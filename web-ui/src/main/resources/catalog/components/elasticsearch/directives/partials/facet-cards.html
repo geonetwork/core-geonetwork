@@ -12,7 +12,7 @@
     <div class="panel-body">
       <a
         class="clearfix"
-        title="{{::(facet | facetTooltip)}}"
+        title="{{::(facet | facetTooltip: (response.meta && response.meta.field) || key)}}"
         role="link"
         data-ng-init="response = aggregations[key];
                       decorator = (response.meta && response.meta.decorator) || undefined"

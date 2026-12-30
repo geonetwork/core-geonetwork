@@ -457,14 +457,14 @@ ul.gn-resultview li.list-group-item {
                       border-color: @brand-danger;
                     }
                   }
-                  a[title*="Download"] {
+                  &[data-path*="Download"] a {
                     .gn-facet-count {
                       &:before {
                         content: "\f019";
                       }
                     }
                   }
-                  a[title*="View"] {
+                  &[data-path*="View"] a {
                     .gn-facet-count {
                       &:before {
                         content: "\f06e";
