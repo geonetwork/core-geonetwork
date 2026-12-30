@@ -68,7 +68,7 @@ public class DraftUtilitiesTest {
 
         draftUtilities.removeDraft(draft);
 
-        verify(searchManager).deleteByQuery("+id:42", DirectDeletionSubmitter.INSTANCE);
-        verify(searchManager, never()).deleteByUuid(anyString(), any());
+        verify(searchManager).deleteByUuid("record-uuid-draft", DirectDeletionSubmitter.INSTANCE);
+        verify(searchManager, never()).deleteByQuery(anyString(), any());
     }
 }

@@ -45,7 +45,7 @@ import static org.mockito.Mockito.*;
  */
 public class DraftMetadataManagerDeleteTest {
 
-    private void assertDeletesOwnIndexDocument(AbstractMetadata record) throws Exception {
+    private void assertDeletesOwnIndexDocument(AbstractMetadata record, String expectedIndexKey) throws Exception {
         IMetadataUtils metadataUtils = mock(IMetadataUtils.class);
         when(metadataUtils.findOne("42")).thenReturn(record);
         EsSearchManager searchManager = mock(EsSearchManager.class);
@@ -58,8 +58,8 @@ public class DraftMetadataManagerDeleteTest {
 
         manager.deleteMetadata(null, "42", DirectDeletionSubmitter.INSTANCE);
 
-        verify(searchManager).deleteByQuery("+id:42", DirectDeletionSubmitter.INSTANCE);
-        verify(searchManager, never()).deleteByUuid(anyString(), any());
+        verify(searchManager).deleteByUuid(expectedIndexKey, DirectDeletionSubmitter.INSTANCE);
+        verify(searchManager, never()).deleteByQuery(anyString(), any());
     }
 
     @Test
@@ -67,7 +67,7 @@ public class DraftMetadataManagerDeleteTest {
         MetadataDraft draft = new MetadataDraft();
         draft.setId(42);
         draft.setUuid("record-uuid");
-        assertDeletesOwnIndexDocument(draft);
+        assertDeletesOwnIndexDocument(draft, "record-uuid-draft");
     }
 
     @Test
@@ -75,6 +75,6 @@ public class DraftMetadataManagerDeleteTest {
         Metadata approved = new Metadata();
         approved.setId(42);
         approved.setUuid("record-uuid");
-        assertDeletesOwnIndexDocument(approved);
+        assertDeletesOwnIndexDocument(approved, "record-uuid");
     }
 }
