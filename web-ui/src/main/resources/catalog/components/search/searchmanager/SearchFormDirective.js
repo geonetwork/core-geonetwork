@@ -737,7 +737,8 @@
     "gnSearchLocation",
     "gnESService",
     "gnGlobalSettings",
-    function (gnSearchLocation, gnESService, gnGlobalSettings) {
+    "$translate",
+    function (gnSearchLocation, gnESService, gnGlobalSettings, $translate) {
       return {
         restrict: "A",
         scope: true,
@@ -758,6 +759,34 @@
               $(htmlElementOrDefaultSearch).focus();
             }
           };
+
+          // Announce the results to screen readers. The pager can't contain the message,
+          // because it is hidden when there are no results.
+          var unregisterPagination = scope.$watch("hasPagination", function () {
+            if (!scope.hasPagination) return;
+            unregisterPagination();
+
+            var status = $('<span class="sr-only" role="status"></span>').appendTo(
+              element
+            );
+            scope.$watch(
+              function () {
+                var paging = scope.paginationInfo;
+                return paging.resultsCount > 0
+                  ? paging.resultsCount +
+                      " " +
+                      $translate.instant("results") +
+                      ", " +
+                      paging.from +
+                      " - " +
+                      paging.to
+                  : "";
+              },
+              function (message) {
+                status.text(message);
+              }
+            );
+          });
 
           var waitForPagination = function () {
             // wait for pagination to be set before triggering search
