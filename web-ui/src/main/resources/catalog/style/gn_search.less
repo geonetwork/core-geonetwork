@@ -26,14 +26,14 @@
       color: @brand-success;
     }
     .facet-invert {
-      display: none;
       position: absolute;
       right: 0;
       background-color: #fff;
       padding-left: 5px;
     }
-    &:hover .facet-invert {
-      display: block;
+    // visually hidden, but still reachable with the keyboard
+    &:not(:hover) .facet-invert:not(:focus-visible) {
+      .sr-only();
     }
   }
   //.gn-facet-root-container {
