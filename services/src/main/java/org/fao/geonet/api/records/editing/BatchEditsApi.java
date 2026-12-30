@@ -33,12 +33,14 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jeeves.server.UserSession;
 import jeeves.server.context.ServiceContext;
 import jeeves.services.ReadWriteController;
+import jeeves.transaction.BatchTransactionalProcessor;
 import org.apache.commons.lang.StringUtils;
 import org.fao.geonet.ApplicationContextHolder;
 import org.fao.geonet.api.ApiParams;
 import org.fao.geonet.api.ApiUtils;
 import org.fao.geonet.api.processing.report.IProcessingReport;
 import org.fao.geonet.api.processing.report.SimpleMetadataProcessingReport;
+import org.fao.geonet.constants.Geonet;
 import org.fao.geonet.domain.AbstractMetadata;
 import org.fao.geonet.domain.Pair;
 import org.fao.geonet.domain.Profile;
@@ -47,11 +49,13 @@ import org.fao.geonet.kernel.*;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
 import org.fao.geonet.kernel.schema.MetadataSchema;
 import org.fao.geonet.kernel.search.IndexingMode;
+import org.fao.geonet.kernel.search.submission.DirectIndexSubmitter;
 import org.fao.geonet.kernel.setting.SettingManager;
 import org.fao.geonet.kernel.setting.Settings;
 import org.fao.geonet.util.UserUtil;
 import org.fao.geonet.utils.Diff;
 import org.fao.geonet.utils.DiffType;
+import org.fao.geonet.utils.Log;
 import org.fao.geonet.utils.Xml;
 import org.jdom.Element;
 import org.jdom.output.XMLOutputter;
@@ -135,7 +139,12 @@ public class BatchEditsApi implements ApplicationContextAware {
      * The service edits to the current selection or a set of uuids.
      */
     @io.swagger.v3.oas.annotations.Operation(summary = "Edit a set of records by XPath expressions. This operations applies the update-fixed-info.xsl "
-        + "transformation for the metadata schema and updates the change date if the parameter updateDateStamp is set to true.")
+        + "transformation for the metadata schema and updates the change date if the parameter updateDateStamp is set to true.",
+        description = "Records are saved in batches of 100, each in its own transaction. An error on a single record "
+            + "is listed in the report and does not stop the process. If a whole batch fails (for example because of "
+            + "a database error), none of the changes in that batch are saved, the batches saved before it keep their "
+            + "changes, and the batches after it are not processed. In that case, the report may not reflect which "
+            + "records were actually updated.")
     @RequestMapping(value = "/batchediting",
         method = RequestMethod.PUT,
         produces = {
@@ -213,11 +222,13 @@ public class BatchEditsApi implements ApplicationContextAware {
         report.setTotalRecords(setOfUuidsToEdit.size());
         UserSession userSession = ApiUtils.getUserSession(request.getSession());
 
-        String changeDate = null;
         Element preview = new Element("preview");
 
         final IMetadataUtils metadataRepository = context.getBean(IMetadataUtils.class);
-        for (String recordUuid : setOfUuidsToEdit) {
+
+        BatchTransactionalProcessor<String> processor =
+            new BatchTransactionalProcessor<String>("BatchEditing", appContext).setReadOnly(previewOnly);
+        processor.process(setOfUuidsToEdit, recordUuid -> {
             AbstractMetadata record = metadataRepository.findOneByUuid(recordUuid);
             if (record == null) {
                 report.incrementNullRecords();
@@ -264,7 +275,7 @@ public class BatchEditsApi implements ApplicationContextAware {
                     }
                     if (previewOnly) {
                         if (diffType == null) {
-                            preview.addContent(metadata);
+                            preview.addContent(metadata.detach());
                         } else {
                             preview.addContent(
                                 Diff.diff(original, Xml.getString(metadata), diffType)
@@ -280,7 +291,7 @@ public class BatchEditsApi implements ApplicationContextAware {
                             serviceContext, record.getId() + "", metadata,
                             validate, ufo,
                             "eng", // Not used when validate is false
-                            changeDate, uds, IndexingMode.full);
+                            null, uds, IndexingMode.full);
                         report.addMetadataInfos(record, "Metadata updated.");
 
                         Element afterMetadata = dataMan.getMetadata(serviceContext, String.valueOf(record.getId()), false, false, false);
@@ -296,7 +307,22 @@ public class BatchEditsApi implements ApplicationContextAware {
                 }
                 report.incrementProcessedRecords();
             }
-        }
+        }, failedUuids -> {
+            // The failed batch may already be indexed with changes that were rolled back
+            if (!previewOnly) {
+                for (String uuid : failedUuids) {
+                    AbstractMetadata record = metadataRepository.findOneByUuid(uuid);
+                    if (record != null) {
+                        try {
+                            dataMan.indexMetadata(String.valueOf(record.getId()), DirectIndexSubmitter.INSTANCE);
+                        } catch (Exception e) {
+                            Log.error(Geonet.INDEX_ENGINE,
+                                "Failed to reindex metadata with id:" + record.getId() + " after batch rollback", e);
+                        }
+                    }
+                }
+            }
+        });
         report.close();
         return Pair.write(report, preview);
     }

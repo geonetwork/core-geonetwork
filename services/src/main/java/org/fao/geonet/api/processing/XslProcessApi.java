@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2001-2016 Food and Agriculture Organization of the
+ * Copyright (C) 2001-2026 Food and Agriculture Organization of the
  * United Nations (FAO-UN), United Nations World Food Programme (WFP)
  * and United Nations Environment Programme (UNEP)
  *
@@ -45,6 +45,7 @@ import org.fao.geonet.kernel.SchemaManager;
 import org.fao.geonet.kernel.UpdateDatestamp;
 import org.fao.geonet.kernel.datamanager.IMetadataManager;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
+import org.fao.geonet.kernel.search.submission.DirectIndexSubmitter;
 import org.fao.geonet.kernel.setting.SettingManager;
 import org.fao.geonet.repository.specification.MetadataSpecs;
 import org.fao.geonet.utils.Diff;
@@ -60,6 +61,8 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
+
+import jeeves.transaction.BatchTransactionalProcessor;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -102,12 +105,10 @@ public class XslProcessApi {
 
     @Autowired
     SchemaManager schemaMan;
-
-    @Autowired
-    private IMetadataManager metadataManager;
-
     @Autowired
     SettingManager settingManager;
+    @Autowired
+    private IMetadataManager metadataManager;
 
     @io.swagger.v3.oas.annotations.Operation(
         summary = "Preview process result applied to one or more records",
@@ -135,50 +136,44 @@ public class XslProcessApi {
             description = ApiParams.API_PARAM_PROCESS_ID
         )
         @PathVariable
-            String process,
+        String process,
         @Parameter(
-            description = "Return differences with diff, diffhtml or patch",
-            required = false
+            description = "Return differences with diff, diffhtml or patch"
         )
         @RequestParam(
             required = false
         )
-            DiffType diffType,
-        @Parameter(description = API_PARAM_RECORD_UUIDS_OR_SELECTION,
-            required = false,
-            example = "")
+        DiffType diffType,
+        @Parameter(description = API_PARAM_RECORD_UUIDS_OR_SELECTION)
         @RequestParam(required = false)
-            String[] uuids,
+        String[] uuids,
         @Parameter(
-            description = ApiParams.API_PARAM_BUCKET_NAME,
-            required = false)
+            description = ApiParams.API_PARAM_BUCKET_NAME)
         @RequestParam(
             required = false
         )
-            String bucket,
+        String bucket,
         @Parameter(description = "Append documents before processing",
-            required = false,
             example = "false")
         @RequestParam(required = false, defaultValue = "false")
-            boolean appendFirst,
+        boolean appendFirst,
         @Parameter(description = "Apply update fixed info",
-            required = false,
             example = "false")
         @RequestParam(required = false, defaultValue = "true")
         boolean applyUpdateFixedInfo,
         @Parameter(hidden = true)
-            HttpSession httpSession,
+        HttpSession httpSession,
         @Parameter(hidden = true)
-            HttpServletRequest request,
+        HttpServletRequest request,
         @Parameter(hidden = true)
-            HttpServletResponse response) throws IllegalArgumentException {
+        HttpServletResponse response) throws IllegalArgumentException {
         UserSession session = ApiUtils.getUserSession(httpSession);
 
         XsltMetadataProcessingReport xslProcessingReport =
             new XsltMetadataProcessingReport(process);
 
         Element preview = new Element("preview");
-        StringBuffer output = new StringBuffer();
+        StringBuilder output = new StringBuilder();
 
         boolean isText = process.endsWith(".csv");
 
@@ -224,7 +219,7 @@ public class XslProcessApi {
                         if (record != null) {
                             if (applyUpdateFixedInfo) {
                                 record = metadataManager.updateFixedInfo(dataMan.getMetadataSchema(id),
-                                    Optional.<Integer>absent(), uuid, record, null, UpdateDatestamp.NO, serviceContext);
+                                    Optional.absent(), uuid, record, null, UpdateDatestamp.NO, serviceContext);
                             }
                             if (diffType != null) {
                                 IMetadataUtils metadataUtils = serviceContext.getBean(IMetadataUtils.class);
@@ -256,7 +251,7 @@ public class XslProcessApi {
         }
 
         // In case of errors during processing return report.
-        if (xslProcessingReport.getErrors().size() > 0) {
+        if (!xslProcessingReport.getErrors().isEmpty()) {
             response.setHeader(CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE);
             ObjectMapper mapper = new ObjectMapper();
             try {
@@ -272,7 +267,12 @@ public class XslProcessApi {
 
     @io.swagger.v3.oas.annotations.Operation(
         summary = "Apply a process to one or more records",
-        description = ApiParams.API_OP_NOTE_PROCESS)
+        description = ApiParams.API_OP_NOTE_PROCESS
+            + " Records are saved in batches of 100, each in its own transaction. An error on a single record "
+            + "is listed in the report and does not stop the process. If a whole batch fails (for example because of "
+            + "a database error), none of the changes in that batch are saved, the batches saved before it keep their "
+            + "changes, and the batches after it are not processed. In that case, the report may not reflect which "
+            + "records were actually updated.")
     @RequestMapping(
         value = "/{process:.+}",
         method = RequestMethod.POST,
@@ -291,37 +291,33 @@ public class XslProcessApi {
             description = ApiParams.API_PARAM_PROCESS_ID
         )
         @PathVariable
-            String process,
-        @Parameter(description = API_PARAM_RECORD_UUIDS_OR_SELECTION,
-            required = false,
-            example = "")
+        String process,
+        @Parameter(description = API_PARAM_RECORD_UUIDS_OR_SELECTION)
         @RequestParam(required = false)
-            String[] uuids,
+        String[] uuids,
         @Parameter(
-            description = ApiParams.API_PARAM_BUCKET_NAME,
-            required = false)
+            description = ApiParams.API_PARAM_BUCKET_NAME
+        )
         @RequestParam(
             required = false
         )
-            String bucket,
+        String bucket,
         @Parameter(
-            description = ApiParams.API_PARAM_UPDATE_DATESTAMP,
-            required = false
+            description = ApiParams.API_PARAM_UPDATE_DATESTAMP
         )
         @RequestParam(
             required = false,
             defaultValue = "true"
         )
-            boolean updateDateStamp,
+        boolean updateDateStamp,
         @Parameter(description = "Index after processing",
-            required = false,
             example = "false")
         @RequestParam(required = false, defaultValue = "true")
-            boolean index,
+        boolean index,
         @Parameter(hidden = true)
-            HttpSession httpSession,
+        HttpSession httpSession,
         @Parameter(hidden = true)
-            HttpServletRequest request) throws Exception {
+        HttpServletRequest request) throws Exception {
         UserSession session = ApiUtils.getUserSession(httpSession);
 
         XsltMetadataProcessingReport xslProcessingReport =
@@ -387,11 +383,13 @@ public class XslProcessApi {
 
         @Override
         public void process(String catalogueId) throws Exception {
-            DataManager dataMan = context.getBean(DataManager.class);
             IMetadataUtils metadataUtils = context.getBean(IMetadataUtils.class);
 
             ApplicationContext appContext = ApplicationContextHolder.get();
-            for (String uuid : this.records) {
+
+            BatchTransactionalProcessor<String> processor =
+                new BatchTransactionalProcessor<>("BatchXslProcess", appContext);
+            processor.process(this.records, uuid -> {
                 List<Integer> idList = metadataUtils.findAllIdsBy(MetadataSpecs.hasMetadataUuid(uuid));
 
                 // Increase the total records counter when processing a metadata with approved and working copies
@@ -401,23 +399,50 @@ public class XslProcessApi {
                 }
 
                 for (Integer id : idList) {
-                    Log.info("org.fao.geonet.services.metadata",
-                        "Processing metadata with id:" + id);
+                    try {
+                        Log.info("org.fao.geonet.services.metadata",
+                            "Processing metadata with id:" + id);
 
-                    Element beforeMetadata = dataMan.getMetadata(context, String.valueOf(id), false, false, false);
+                        Element beforeMetadata = dm.getMetadata(context, String.valueOf(id), false, false, false);
 
-                    XslProcessUtils.process(context, String.valueOf(id), process,
-                        true, index, updateDateStamp, xslProcessingReport,
-                        siteURL, request.getParameterMap());
+                        XslProcessUtils.process(context, String.valueOf(id), process,
+                            true, index, updateDateStamp, xslProcessingReport,
+                            siteURL, request.getParameterMap());
 
-                    Element afterMetadata = dataMan.getMetadata(context, String.valueOf(id), false, false, false);
+                        Element afterMetadata = dm.getMetadata(context, String.valueOf(id), false, false, false);
 
-                    XMLOutputter outp = new XMLOutputter();
-                    String xmlAfter = outp.outputString(afterMetadata);
-                    String xmlBefore = outp.outputString(beforeMetadata);
-                    new RecordProcessingChangeEvent(id, this.userId, xmlBefore, xmlAfter, process).publish(appContext);
+                        XMLOutputter outp = new XMLOutputter();
+                        String xmlAfter = outp.outputString(afterMetadata);
+                        String xmlBefore = outp.outputString(beforeMetadata);
+                        new RecordProcessingChangeEvent(id, userId, xmlBefore, xmlAfter, process).publish(appContext);
+                    } catch (Exception e) {
+                        // Isolate the failure to this record so the rest of the batch (and
+                        // subsequent batches) still get processed. If the error marked the
+                        // transaction rollback-only, BatchTransactionalProcessor still fails
+                        // the batch.
+                        AbstractMetadata metadata = metadataUtils.findOne(id);
+                        if (metadata != null) {
+                            xslProcessingReport.addMetadataError(metadata, e);
+                        } else {
+                            xslProcessingReport.addMetadataError(id, uuid, false, false, e);
+                        }
+                    }
                 }
-            }
+            }, failedUuids -> {
+                // The failed batch may already be indexed with changes that were rolled back
+                if (index) {
+                    for (String uuid : failedUuids) {
+                        for (Integer id : metadataUtils.findAllIdsBy(MetadataSpecs.hasMetadataUuid(uuid))) {
+                            try {
+                                dm.indexMetadata(String.valueOf(id), DirectIndexSubmitter.INSTANCE);
+                            } catch (Exception e) {
+                                Log.error("org.fao.geonet.services.metadata",
+                                    "Failed to reindex metadata with id:" + id + " after batch rollback", e);
+                            }
+                        }
+                    }
+                }
+            });
         }
     }
 }

@@ -60,6 +60,10 @@ To replace an element, eg. replacing a keyword value:
 
 When applying changes, user privileges apply, so if the user cannot edit a selected record, batch edits will not be applied to that record.
 
+!!! warning
+
+    Records are saved in batches of 100, each in its own transaction. An error on a single record is listed in the report and does not stop the process. If a whole batch fails (for example because of a database error), none of the changes in that batch are saved, the batches saved before it keep their changes, and the batches after it are not processed. In that case, the report may not reflect which records were actually updated.
+
 The batch edit report explains how many records were processed:
 
 ![](img/batch-editing-report.png)

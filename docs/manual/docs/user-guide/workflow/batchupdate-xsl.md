@@ -11,6 +11,10 @@ Editor users can use the catalog API to update a set of records with an XSLT tra
     - the process to apply. 
 -   You can also use first in the API page, the preview API http://localhost:8080/geonetwork/doc/api/index.html#/processes/previewProcessRecords to preview the changes that will be applied, using the same parameters.
 
+!!! warning
+
+    Records are saved in batches of 100, each in its own transaction. An error on a single record is listed in the report and does not stop the process. If a whole batch fails (for example because of a database error), none of the changes in that batch are saved, the batches saved before it keep their changes, and the batches after it are not processed. In that case, the report may not reflect which records were actually updated.
+
 ## Adding batch process {#batch-process-add}
 
 ### Creating the processing file
