@@ -85,9 +85,11 @@
    * the active filters.
    */
   FacetsController.prototype._keepFocus = function () {
+    // In a web component, document.activeElement is the component, not the focused link
+    var root = this.$element[0].getRootNode();
     // Not using :focus, it doesn't match when the browser window is in the background
     var focused = this.$element.find(".gn-facet-item a").filter(function () {
-      return this === document.activeElement;
+      return this === root.activeElement;
     });
     if (focused.length === 0) return;
 
@@ -100,8 +102,8 @@
     this.$timeout(
       function () {
         // The user moved on, or the item was not redrawn (but hidden when no results)
-        var active = document.activeElement;
-        if (active !== document.body && $(active).is(":visible")) return;
+        var active = root.activeElement;
+        if (active && active !== document.body && $(active).is(":visible")) return;
 
         var item = this.$element.find(".gn-facet-item").filter(function () {
           return $(this).attr("data-path") === path;

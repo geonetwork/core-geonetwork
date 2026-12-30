@@ -63,7 +63,7 @@
 
           // Removing a filter also removes the focused link from the page:
           // focus the panel to keep the position for keyboard users.
-          element.attr({ tabindex: "-1", role: "group" }).css("outline", "none");
+          element.attr({ tabindex: "-1", role: "group" });
           $translate("activeFilters").then(function (label) {
             element.attr("aria-label", label);
           });
@@ -284,7 +284,7 @@
           };
 
           scope.removeFilter = function (filter) {
-            element.focus();
+            element[0].focus({ preventScroll: true });
             var removeFacetElement = [];
             removeFacetElement.push(filter.key);
             var keys = Object.keys(filter.value);
@@ -298,7 +298,7 @@
           };
 
           scope.removeAll = function () {
-            element.focus();
+            element[0].focus({ preventScroll: true });
             removeAllFilters();
           };
         }
