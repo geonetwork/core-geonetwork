@@ -27,6 +27,7 @@
   goog.require("gn_admin_menu");
   goog.require("gn_external_viewer");
   goog.require("gn_history");
+  goog.require("gn_mdview_service");
   goog.require("gn_saved_selections");
   goog.require("gn_search_manager");
   goog.require("gn_session_service");
@@ -40,6 +41,7 @@
     "gn_saved_selections",
     "gn_external_viewer",
     "gn_history",
+    "gn_mdview_service",
     "gn_alert",
     "gn_es"
   ]);
@@ -1679,6 +1681,9 @@
     "gnESFacet",
     "gnFacetMetaLabel",
     "$rootElement",
+    "gnMdViewObj",
+    "gnSearchLocation",
+    "$injector",
     function (
       $scope,
       $http,
@@ -1701,7 +1706,10 @@
       gnAlertService,
       gnESFacet,
       gnFacetMetaLabel,
-      $rootElement
+      $rootElement,
+      gnMdViewObj,
+      gnSearchLocation,
+      $injector
     ) {
       $scope.version = "0.0.1";
       var defaultNode = "srv";
@@ -1791,6 +1799,27 @@
       };
       var catalogTitle = document.title;
 
+      // Only available in the applications with the editor services
+      var gnCurrentEdit = $injector.has("gnCurrentEdit")
+        ? $injector.get("gnCurrentEdit")
+        : {};
+
+      // Record displayed in the record view or in the editor
+      function getPageRecord() {
+        if (!gnSearchLocation.isMdView()) {
+          return;
+        }
+        if ($scope.service !== "catalog.edit") {
+          return gnMdViewObj.current.record;
+        }
+        // The address changes before the next record is loaded: until then, gnCurrentEdit
+        // still has the previous record. Only use it if it's the record in the address,
+        // which can be the id or the uuid.
+        var id = gnSearchLocation.getUuid(),
+          record = gnCurrentEdit.metadata;
+        return record && (record.id === id || record.uuid === id) ? record : undefined;
+      }
+
       function getPageTitle() {
         var route = $location.path().split("/")[1],
           labels = pageLabels[$scope.service] || {},
@@ -1808,6 +1837,9 @@
             return label !== key ? label : undefined;
           })
           .concat(catalogTitle);
+
+        var record = getPageRecord();
+        titles.unshift(record && record.resourceTitle);
 
         // Skip the parts without a value, like the page name in the home page
         return titles.filter(Boolean).join(" - ");
