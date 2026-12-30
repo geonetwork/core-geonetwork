@@ -1678,6 +1678,7 @@
     "gnAlertService",
     "gnESFacet",
     "gnFacetMetaLabel",
+    "$rootElement",
     function (
       $scope,
       $http,
@@ -1699,7 +1700,8 @@
       gnExternalViewer,
       gnAlertService,
       gnESFacet,
-      gnFacetMetaLabel
+      gnFacetMetaLabel,
+      $rootElement
     ) {
       $scope.version = "0.0.1";
       var defaultNode = "srv";
@@ -1767,6 +1769,56 @@
       $scope.isDefaultNode = $scope.nodeId === defaultNode;
       $scope.service = detectService(gnGlobalSettings.gnCfg.serviceDetector);
       $scope.redirectUrlAfterSign = window.location.href;
+
+      // Labels for the page title, by service and first part of the route.
+      // Other pages, like the home page, only use the catalogue name.
+      var pageLabels = {
+        "catalog.search": { search: "search", map: "makeYourMap" },
+        "catalog.edit": {
+          board: "editorHome",
+          metadata: "edit",
+          create: "addRecord",
+          import: "ImportRecord",
+          batchedit: "batchEditing",
+          directory: "directoryManager",
+          accessManager: "accessManagerTitle"
+        },
+        "admin.console": "adminConsole",
+        "catalog.signin": "signIn",
+        "new.account": "createAnAccount",
+        "new.password": "resetPassword",
+        "contact.us": "sendAComment"
+      };
+      var catalogTitle = document.title;
+
+      function getPageTitle() {
+        var route = $location.path().split("/")[1],
+          labels = pageLabels[$scope.service] || {},
+          keys = [angular.isString(labels) ? labels : labels[route]];
+
+        if ($scope.service === "admin.console") {
+          var section = _.find(gnAdminMenu.Administrator, { route: "#" + route });
+          keys.unshift(section && section.name);
+        }
+
+        var titles = keys
+          .map(function (key) {
+            var label = key && $translate.instant(key);
+            // The key is returned while the translations are not loaded
+            return label !== key ? label : undefined;
+          })
+          .concat(catalogTitle);
+
+        // Skip the parts without a value, like the page name in the home page
+        return titles.filter(Boolean).join(" - ");
+      }
+
+      // Keep the title of the page when the application is embedded as a web component
+      if ($rootElement[0].getRootNode() === document) {
+        $scope.$watch(getPageTitle, function (title) {
+          document.title = title;
+        });
+      }
 
       gnGlobalSettings.nodeId = $scope.nodeId;
       gnGlobalSettings.isDefaultNode = $scope.isDefaultNode;
