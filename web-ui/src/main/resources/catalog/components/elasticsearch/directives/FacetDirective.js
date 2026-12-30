@@ -388,6 +388,16 @@
     this.searchCtrl.updateState(item.path, value);
   };
 
+  // Links are only activated with Enter, checkboxes are expected to toggle with Space.
+  FacetController.prototype.filterOnSpace = function ($event) {
+    if ($event.which === 32) {
+      $event.preventDefault();
+      if (!($event.originalEvent || $event).repeat) {
+        this.filter(this.facet, this.item);
+      }
+    }
+  };
+
   FacetController.prototype.isInSearch = function (facet, item) {
     return this.searchCtrl.isInSearch(item.path);
   };

@@ -16,13 +16,17 @@
 
     <a
       href
+      role="checkbox"
+      aria-checked="{{ctrl.isInSearch(ctrl.facet, ctrl.item)}}"
       class="flex-row flex-align-center flex-shrink width-100"
       ng-class="ctrl.isInSearch(ctrl.facet, ctrl.item) ? 'gn-facet-checked' + (ctrl.item.inverted ? '-inverted' : '') : ''"
       title="{{::(ctrl.item | facetTooltip)}}"
       ng-click="ctrl.filter(ctrl.facet, ctrl.item)"
+      ng-keydown="ctrl.filterOnSpace($event)"
     >
       <span
         class="fa fa-fw"
+        aria-hidden="true"
         ng-class="ctrl.isInSearch(ctrl.facet, ctrl.item) ? 'fa-check-square' : 'fa-square-o'"
       >
       </span>
@@ -31,6 +35,7 @@
         data-es-facet-decorator="ctrl.facet.meta.decorator"
         data-key="ctrl.item.value"
       ></span>
+      <span class="sr-only" ng-if="ctrl.item.inverted" translate>allValuesExcept</span>
       <span class="gn-facet-label flex-shrink text-ellipsis">
         {{::ctrl.item.value | facetTranslator: (ctrl.facet.meta && ctrl.facet.meta.field)
         || ctrl.facet.key}}
