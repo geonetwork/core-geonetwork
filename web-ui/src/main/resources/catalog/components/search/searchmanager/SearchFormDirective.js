@@ -738,7 +738,8 @@
     "gnESService",
     "gnGlobalSettings",
     "$translate",
-    function (gnSearchLocation, gnESService, gnGlobalSettings, $translate) {
+    "$timeout",
+    function (gnSearchLocation, gnESService, gnGlobalSettings, $translate, $timeout) {
       return {
         restrict: "A",
         scope: true,
@@ -769,10 +770,11 @@
             var status = $('<span class="sr-only" role="status"></span>').appendTo(
               element
             );
+            var lastMessage, pending;
             scope.$watch(
               function () {
                 var paging = scope.paginationInfo;
-                return paging.resultsCount > 0
+                return !scope.searching && paging.resultsCount > 0
                   ? paging.resultsCount +
                       " " +
                       $translate.instant("results") +
@@ -783,7 +785,22 @@
                   : "";
               },
               function (message) {
-                status.text(message);
+                $timeout.cancel(pending);
+                status.text("");
+                if (message) {
+                  // Screen readers may skip a message equal to the previous one:
+                  // add a non-breaking space to announce the same count again.
+                  if (message === lastMessage) message += "\u00a0";
+                  lastMessage = message;
+                  // Wait for the filters to restore the focus, which interrupts the message
+                  pending = $timeout(
+                    function () {
+                      status.text(message);
+                    },
+                    150,
+                    false
+                  );
+                }
               }
             );
           });
