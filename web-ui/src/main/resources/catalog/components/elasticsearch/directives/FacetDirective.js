@@ -32,11 +32,13 @@
    * All facet panel
    * @constructor
    */
-  var FacetsController = function ($scope, $filter) {
+  var FacetsController = function ($scope, $filter, $element, $timeout) {
     this.fLvlCollapse = {};
     this.currentFacet;
     this.$scope = $scope;
     this.$filter = $filter;
+    this.$element = $element;
+    this.$timeout = $timeout;
 
     $scope.$watch(
       function () {
@@ -44,6 +46,8 @@
       }.bind(this),
       function (newValue) {
         if (!newValue) return;
+
+        this._keepFocus();
 
         for (var i = 0; i < this.list.length; i++) {
           this.fLvlCollapse[this.list[i].key] = angular.isDefined(
@@ -73,6 +77,54 @@
   };
 
   FacetsController.prototype.$onInit = function () {};
+
+  /**
+   * New results redraw all facet items, which removes the focused one from the page.
+   * Move the focus to the same control of the new item. If it is not displayed, use
+   * the closest visible parent item, the facet header or, when there are no results,
+   * the active filters.
+   */
+  FacetsController.prototype._keepFocus = function () {
+    // Not using :focus, it doesn't match when the browser window is in the background
+    var focused = this.$element.find(".gn-facet-item a").filter(function () {
+      return this === document.activeElement;
+    });
+    if (focused.length === 0) return;
+
+    var path = focused.closest(".gn-facet-item").attr("data-path"),
+      control = focused.attr("data-control"),
+      header = focused.closest(".gn-facet").find(".gn-facet-header"),
+      // Mouse users may have scrolled the page while searching
+      preventScroll = !focused.is(":focus-visible");
+
+    this.$timeout(
+      function () {
+        // The user moved on, or the item was not redrawn (but hidden when no results)
+        var active = document.activeElement;
+        if (active !== document.body && $(active).is(":visible")) return;
+
+        var item = this.$element.find(".gn-facet-item").filter(function () {
+          return $(this).attr("data-path") === path;
+        });
+        var target = [
+          item.find("a[data-control='" + control + "']"),
+          item
+            .parents(".gn-facet-children")
+            .prev(".gn-facet-item")
+            .find("a[data-control='filter']"),
+          header,
+          this.$element.prevAll("[data-search-filter-tags]")
+        ]
+          .map(function (candidates) {
+            return candidates.filter(":visible").last()[0];
+          })
+          .filter(Boolean)[0];
+        if (target) target.focus({ preventScroll: preventScroll });
+      }.bind(this),
+      0,
+      false
+    );
+  };
 
   FacetsController.prototype.collapseAll = function () {
     for (var i = 0; i < this.list.length; i++) {
@@ -160,7 +212,7 @@
     return facet && (facet.type === "terms" || facet.type === "tree") && !facet.aggs;
   };
 
-  FacetsController.$inject = ["$scope", "$filter"];
+  FacetsController.$inject = ["$scope", "$filter", "$element", "$timeout"];
 
   // Define the translation group key matching the facet key
   var facetKeyToTranslationGroupMap = new Map([

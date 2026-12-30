@@ -46,7 +46,8 @@
   module.directive("searchFilterTags", [
     "$location",
     "gnFacetMetaLabel",
-    function ($location, gnFacetMetaLabel) {
+    "$translate",
+    function ($location, gnFacetMetaLabel, $translate) {
       return {
         restrict: "EA",
         require: "^ngSearchForm",
@@ -59,6 +60,13 @@
         },
         link: function (scope, element, attrs, ngSearchFormCtrl) {
           scope.currentFilters = [];
+
+          // Removing a filter also removes the focused link from the page:
+          // focus the panel to keep the position for keyboard users.
+          element.attr({ tabindex: "-1", role: "group" }).css("outline", "none");
+          $translate("activeFilters").then(function (label) {
+            element.attr("aria-label", label);
+          });
 
           // key is the raw facet path, value is a valid filter object
           scope.facetFilterCache = {};
@@ -276,6 +284,7 @@
           };
 
           scope.removeFilter = function (filter) {
+            element.focus();
             var removeFacetElement = [];
             removeFacetElement.push(filter.key);
             var keys = Object.keys(filter.value);
@@ -289,6 +298,7 @@
           };
 
           scope.removeAll = function () {
+            element.focus();
             removeAllFilters();
           };
         }

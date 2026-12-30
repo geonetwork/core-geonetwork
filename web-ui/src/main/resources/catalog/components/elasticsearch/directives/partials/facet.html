@@ -1,11 +1,12 @@
 <div>
-  <div class="gn-facet-item flex-row width-100">
+  <div class="gn-facet-item flex-row width-100" data-path="{{::ctrl.item.path | json}}">
     <a
       href
       ng-if="::ctrl.item.aggs[0].items.length || ctrl.item.items"
       aria-label="{{'toggleOptions' | translate}} {{::ctrl.item.value | facetTranslator: (ctrl.facet.meta && ctrl.facet.meta.field) || ctrl.facet.key}}"
       aria-expanded="{{!ctrl.item.collapsed}}"
       class="gn-facet-collapse-toggle"
+      data-control="toggle"
       ng-click="ctrl.toggleCollapse()"
     >
       <span
@@ -19,6 +20,7 @@
     <a
       href
       role="checkbox"
+      data-control="filter"
       aria-checked="{{ctrl.isInSearch(ctrl.facet, ctrl.item)}}"
       class="flex-row flex-align-center flex-shrink width-100"
       ng-class="ctrl.isInSearch(ctrl.facet, ctrl.item) ? 'gn-facet-checked' + (ctrl.item.inverted ? '-inverted' : '') : ''"
@@ -52,6 +54,7 @@
     <a
       href
       class="facet-invert"
+      data-control="invert"
       title="{{(ctrl.item.inverted ? 'filterWithValue' : 'allValuesExcept') | translate}}"
       aria-label="{{(ctrl.item.inverted ? 'filterWithValue' : 'allValuesExcept') | translate}} {{::ctrl.item.value | facetTranslator: (ctrl.facet.meta && ctrl.facet.meta.field) || ctrl.facet.key}}"
       ng-click="ctrl.toggleInvert()"

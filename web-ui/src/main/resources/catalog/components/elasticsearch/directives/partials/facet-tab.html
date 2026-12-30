@@ -1,7 +1,12 @@
-<li data-ng-class="{'active': ctrl.isInSearch(ctrl.facet, ctrl.item)}">
+<li
+  class="gn-facet-item"
+  data-path="{{::ctrl.item.path | json}}"
+  data-ng-class="{'active': ctrl.isInSearch(ctrl.facet, ctrl.item)}"
+>
   <a
     href
     role="checkbox"
+    data-control="filter"
     aria-checked="{{ctrl.isInSearch(ctrl.facet, ctrl.item)}}"
     ng-class="ctrl.isInSearch(ctrl.facet, ctrl.item) ? 'gn-facet-checked' + (ctrl.item.inverted ? '-inverted' : '') : ''"
     title="{{::ctrl.item.value}}"
