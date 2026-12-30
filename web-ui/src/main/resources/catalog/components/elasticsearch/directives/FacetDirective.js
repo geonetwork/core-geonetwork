@@ -292,7 +292,7 @@
     "$translate",
     "$filter",
     function ($translate, $filter) {
-      return function (item) {
+      return function (item, facetKey) {
         if (item.definition) {
           var key = item.definition + "-tooltip",
             tooltip = $translate.instant(key);
@@ -300,7 +300,7 @@
             return tooltip;
           }
         }
-        return $filter("facetTranslator")(item.value);
+        return $filter("facetTranslator")(item.value, facetKey);
       };
     }
   ]);

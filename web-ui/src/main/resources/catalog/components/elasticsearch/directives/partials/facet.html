@@ -24,7 +24,7 @@
       aria-checked="{{ctrl.isInSearch(ctrl.facet, ctrl.item)}}"
       class="flex-row flex-align-center flex-shrink width-100"
       ng-class="ctrl.isInSearch(ctrl.facet, ctrl.item) ? 'gn-facet-checked' + (ctrl.item.inverted ? '-inverted' : '') : ''"
-      title="{{::(ctrl.item | facetTooltip)}}"
+      title="{{::(ctrl.item | facetTooltip: (ctrl.facet.meta && ctrl.facet.meta.field) || ctrl.facet.key)}}"
       ng-click="ctrl.filter(ctrl.facet, ctrl.item)"
       ng-keydown="ctrl.filterOnSpace($event)"
     >
