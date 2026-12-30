@@ -2,13 +2,15 @@
   <div class="gn-facet-item flex-row width-100">
     <a
       href
-      aria-label="{{'toggleOptions' | translate}}"
+      ng-if="::ctrl.item.aggs[0].items.length || ctrl.item.items"
+      aria-label="{{'toggleOptions' | translate}} {{::ctrl.item.value | facetTranslator: (ctrl.facet.meta && ctrl.facet.meta.field) || ctrl.facet.key}}"
+      aria-expanded="{{!ctrl.item.collapsed}}"
       class="gn-facet-collapse-toggle"
       ng-click="ctrl.toggleCollapse()"
     >
       <span
-        ng-if="::ctrl.item.aggs[0].items.length || ctrl.item.items"
         class="fa"
+        aria-hidden="true"
         ng-class="ctrl.item.collapsed ? 'fa-plus-circle' : 'fa-minus-circle'"
       >
       </span>
