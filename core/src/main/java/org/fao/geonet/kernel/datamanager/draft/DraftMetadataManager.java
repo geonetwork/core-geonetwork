@@ -87,7 +87,9 @@ public class DraftMetadataManager extends BaseMetadataManager implements IMetada
             }
 
             deleteMetadataFromDB(context, metadataId);
-            getSearchManager().deleteByUuid(findOne.getUuid(), submitter);
+            // Working copies are indexed as "{uuid}-draft"
+            String indexKey = findOne instanceof MetadataDraft ? findOne.getUuid() + "-draft" : findOne.getUuid();
+            getSearchManager().deleteByUuid(indexKey, submitter);
         } else {
             getSearchManager().deleteByQuery(String.format("+id:%s", metadataId), submitter);
         }
