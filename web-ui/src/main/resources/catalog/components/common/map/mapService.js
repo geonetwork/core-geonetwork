@@ -2300,6 +2300,31 @@
           /**
            * @ngdoc method
            * @methodOf gn_map.service:gnMap
+           * @name gnMap#pan
+           *
+           * @description
+           * Move the map a quarter of its size.
+           *
+           * @param {ol.map} map obj
+           * @param {number} x 1 to move to the right, -1 to the left
+           * @param {number} y 1 to move up, -1 to move down
+           */
+          pan: function (map, x, y) {
+            var view = map.getView(),
+              size = map.getSize(),
+              step = view.getResolution() / 4,
+              delta = [x * size[0] * step, y * size[1] * step];
+            ol.coordinate.rotate(delta, view.getRotation());
+            view.animate({
+              center: ol.coordinate.add(delta, view.getCenter()),
+              duration: 250,
+              easing: ol.easing.easeOut
+            });
+          },
+
+          /**
+           * @ngdoc method
+           * @methodOf gn_map.service:gnMap
            * @name gnMap#zoomLayerToExtent
            *
            * @description

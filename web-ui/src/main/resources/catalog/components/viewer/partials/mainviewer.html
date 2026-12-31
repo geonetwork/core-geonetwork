@@ -359,6 +359,42 @@
   <!--Bottom right buttons - Navigation-->
   <div class="tools control-tools">
     <button
+      class="btn btn-default btn-activate btn-pan"
+      type="button"
+      data-ng-click="pan(map, 0, 1)"
+      aria-label="{{'PanUp' | translate}}"
+    >
+      <span class="fa fa-arrow-up"></span>
+      <span role="tooltip" data-translate="">PanUp</span>
+    </button>
+    <button
+      class="btn btn-default btn-activate btn-pan"
+      type="button"
+      data-ng-click="pan(map, 0, -1)"
+      aria-label="{{'PanDown' | translate}}"
+    >
+      <span class="fa fa-arrow-down"></span>
+      <span role="tooltip" data-translate="">PanDown</span>
+    </button>
+    <button
+      class="btn btn-default btn-activate btn-pan"
+      type="button"
+      data-ng-click="pan(map, -1, 0)"
+      aria-label="{{'PanLeft' | translate}}"
+    >
+      <span class="fa fa-arrow-left"></span>
+      <span role="tooltip" data-translate="">PanLeft</span>
+    </button>
+    <button
+      class="btn btn-default btn-activate btn-pan"
+      type="button"
+      data-ng-click="pan(map, 1, 0)"
+      aria-label="{{'PanRight' | translate}}"
+    >
+      <span class="fa fa-arrow-right"></span>
+      <span role="tooltip" data-translate="">PanRight</span>
+    </button>
+    <button
       class="btn btn-default btn-activate"
       type="submit"
       data-ng-click="zoom(map,1)"

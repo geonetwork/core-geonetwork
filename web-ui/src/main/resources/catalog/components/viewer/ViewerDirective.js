@@ -144,6 +144,9 @@
               scope.zoom = function (map, delta) {
                 gnMap.zoom(map, delta);
               };
+              scope.pan = function (map, x, y) {
+                gnMap.pan(map, x, y);
+              };
               scope.zoomToMaxExtent = function (map) {
                 if (gnViewerSettings.initialExtent) {
                   map.getView().fit(gnViewerSettings.initialExtent, map.getSize());
