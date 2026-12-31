@@ -31,10 +31,11 @@ Provide the following information:
     - *Action on UUID collision*: Specify what to do when a harvested record shares a UUID with a record collected by another method (e.g., another harvester, importer, dashboard editor). You can choose to skip the record (default) or update it.
     - *Update catalog record only if file was updated*: Only update the catalog record if the source file has changed.
     - *Keep local even if deleted at source*: If checked, metadata records that have already been harvested will be retained even if they are deleted from the specified directory on the SFTP server.
-    - *Validate records before import*: Set the criteria for rejecting invalid metadata based on XML structure (XSD) and validation rules (schematron):
-        - Accept all metadata without validation.
+    - *Validate records before import*: Set the criteria for rejecting invalid metadata based on XML structure (XSD) and validation rules (schematron). See [Validation of harvested records](index.md#validation-of-harvested-records).
+        - Accept all metadata.
         - Accept metadata that are XSD valid.
-        - Accept metadata that are both XSD and schematron valid.
+        - Accept metadata that are XSD and schematron valid.
+    - *Save the validation status*: Validates every harvested record and stores its validation status, so harvested records can be filtered by validity. Harvests take longer. See [Validation of harvested records](index.md#validation-of-harvested-records).
     - *XSL transformation to apply*: (Optional) Reference an XSL transform to apply to each metadata record before it is added to GeoNetwork.
     - *Batch edits*: (Optional) Update harvested records using XPath syntax. You can add, replace, or delete elements.
     - *Category*: (Optional) Assign a GeoNetwork category to each metadata record.

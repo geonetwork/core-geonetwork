@@ -21,6 +21,7 @@ var gnHarvestersftp = {
       },
       "content": {
         "validate": "NOVALIDATION",
+        "saveValidationStatus": false,
         "importxslt": "none",
         "translateContent": false,
         "translateContentLangs": "",
@@ -85,6 +86,7 @@ var gnHarvestersftp = {
       + '  </options>'
       + '  <content>'
       + '    <validate>' + h.content.validate + '</validate>'
+      + '    <saveValidationStatus>' + (h.content.saveValidationStatus === true) + '</saveValidationStatus>'
       + '    <importxslt>' + h.content.importxslt + '</importxslt>'
       + '    <translateContent>' + _.escape(h.content.translateContent) + '</translateContent>'
       + '    <translateContentLangs>' + _.escape(h.content.translateContentLangs) + '</translateContentLangs>'

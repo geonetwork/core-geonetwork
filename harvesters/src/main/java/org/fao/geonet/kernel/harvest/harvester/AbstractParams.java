@@ -1,5 +1,5 @@
 //=============================================================================
-//===	Copyright (C) 2001-2024 Food and Agriculture Organization of the
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===	and United Nations Environment Programme (UNEP)
 //===
@@ -90,6 +90,11 @@ public abstract class AbstractParams implements Cloneable {
     private String every;
     private boolean oneRunOnly;
     private HarvestValidationEnum validate;
+    /**
+     * Whether the validation status of harvested records is saved. When off, records are only validated to
+     * reject them (see {@link HarvestValidationEnum}), and the XSD option runs the XSD check only.
+     */
+    private boolean saveValidationStatus;
     private String importXslt;
     private Element node;
     private String ownerId;
@@ -192,7 +197,7 @@ public abstract class AbstractParams implements Cloneable {
         setUseAccount(Util.getParam(account, "use", false));
         setUsername(Util.getParam(account, "username", ""));
         setPassword(Util.getParam(account, "password", ""));
-        
+
         setApiKeyHeader(Util.getParam(site, "apiKeyHeader", ""));
         setApiKey(Util.getParam(site, "apiKey", ""));
 
@@ -214,6 +219,7 @@ public abstract class AbstractParams implements Cloneable {
         setTranslateContentFields(Util.getParam(content, "translateContentFields", ""));
 
         this.setValidate(readValidateFromParams(content));
+        setSaveValidationStatus(Util.getParam(content, "saveValidationStatus", false));
 
         addPrivileges(node.getChild("privileges"));
         addCategories(node.getChild("categories"));
@@ -299,6 +305,7 @@ public abstract class AbstractParams implements Cloneable {
         setTranslateContentLangs(Util.getParam(content, "translateContentLangs", ""));
         setTranslateContentFields(Util.getParam(content, "translateContentFields", ""));
         this.setValidate(readValidateFromParams(content));
+        setSaveValidationStatus(Util.getParam(content, "saveValidationStatus", false));
 
         if (privil != null) {
             addPrivileges(privil);
@@ -352,6 +359,7 @@ public abstract class AbstractParams implements Cloneable {
         copy.setBatchEdits(getBatchEdits());
         copy.setTranslateContent(isTranslateContent());
         copy.setValidate(getValidate());
+        copy.setSaveValidationStatus(isSaveValidationStatus());
         copy.setTranslateContent(isTranslateContent());
 
         for (Privileges p : alPrivileges) {
@@ -608,6 +616,14 @@ public abstract class AbstractParams implements Cloneable {
         this.validate = validate;
     }
 
+    public boolean isSaveValidationStatus() {
+        return saveValidationStatus;
+    }
+
+    public void setSaveValidationStatus(boolean saveValidationStatus) {
+        this.saveValidationStatus = saveValidationStatus;
+    }
+
     public String getImportXslt() {
         return importXslt;
     }
@@ -664,20 +680,6 @@ public abstract class AbstractParams implements Cloneable {
 
     public void setOverrideUuid(OverrideUuid overrideUuid) {
         this.overrideUuid = overrideUuid;
-    }
-
-    /**
-     * Returns {@code true} when a record whose UUID collides with an existing record from another
-     * source must be skipped because the configured collision policy is {@link OverrideUuid#SKIP}.
-     * <p>
-     * Harvesters use this to resolve the collision state <em>before</em> validating a record, so a
-     * colliding record is counted as skipped without being validated (see issue #9432).
-     *
-     * @param collisionFromOtherSource whether the record already exists in the catalogue and
-     *                                 belongs to another source (local node or another harvester).
-     */
-    public boolean isSkippedByUuidCollision(boolean collisionFromOtherSource) {
-        return collisionFromOtherSource && overrideUuid == OverrideUuid.SKIP;
     }
 
     public boolean isIfRecordExistAppendPrivileges() {

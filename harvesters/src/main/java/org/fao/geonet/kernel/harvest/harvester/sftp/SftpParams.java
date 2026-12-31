@@ -118,6 +118,7 @@ public class SftpParams extends AbstractParams {
         copy.xslfilter = xslfilter;
 
         copy.setValidate(getValidate());
+        copy.setSaveValidationStatus(isSaveValidationStatus());
 
         return copy;
     }

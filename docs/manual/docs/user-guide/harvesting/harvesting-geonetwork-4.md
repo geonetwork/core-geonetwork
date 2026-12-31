@@ -51,7 +51,7 @@ dedicated GeoNetwork 4.x harvester type.
 - **Set Category If Exists Locally**: Assign categories if matched in local catalogue.
 - **Category for Harvested Records**: Set the default category for imported entries.
 - **XSL Filter Name to Apply**: Specify custom XSL transformations if needed.
-- **Validate Records Before Import**: Toggle to validate metadata against the expected schema before import.
+- **Validate Records Before Import**: Defines the criteria to reject metadata that is invalid according to XML structure (XSD) and validation rules (schematron), and whether the validation status of harvested records is stored. See [Validation of harvested records](index.md#validation-of-harvested-records).
 
 ### Privileges
 

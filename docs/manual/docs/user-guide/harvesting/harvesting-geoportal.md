@@ -23,10 +23,11 @@ Providing the following information:
     -   *Search filter*: (Optional) You can query any field on the GeoPortal server using the [Lucene query syntax](http://webhelp.esri.com/geoportal_extension/9.3.1/index.htm#srch_lucene.htm).
   
 -   **Configure response processing for GeoPortal REST**
-    -   *Validate records before import*: Defines the criteria to reject metadata that is invalid according to XML structure (XSD) and validation rules (schematron).
-        -   Accept all metadata without validation.
+    -   *Validate records before import*: Defines the criteria to reject metadata that is invalid according to XML structure (XSD) and validation rules (schematron). See [Validation of harvested records](index.md#validation-of-harvested-records).
+        -   Accept all metadata.
         -   Accept metadata that are XSD valid.
         -   Accept metadata that are XSD and schematron valid.
+    -   *Save the validation status*: Validates every harvested record and stores its validation status, so harvested records can be filtered by validity. Harvests take longer. See [Validation of harvested records](index.md#validation-of-harvested-records).
     -   *XSL transformation to apply*: (Optional)  The referenced XSL transform will be applied to each metadata record before it is added to GeoNetwork.
 
 -   **Privileges** - Assign privileges to harvested metadata.

@@ -21,6 +21,7 @@ var gnHarvesterfilesystem = {
             },
             "content" : {
                 "validate" : "NOVALIDATION",
+                "saveValidationStatus": false,
                 "importxslt" : "none",
                 "batchEdits" : "",
                 "translateContent": false,
@@ -71,6 +72,7 @@ var gnHarvesterfilesystem = {
                 + '  </options>'
                 + '  <content>'
                 + '    <validate>' + h.content.validate + '</validate>'
+                + '    <saveValidationStatus>' + (h.content.saveValidationStatus === true) + '</saveValidationStatus>'
                 + '    <importxslt>' + _.escape(h.content.importxslt) + '</importxslt>'
                 + '    <batchEdits><![CDATA[' + (h.content.batchEdits == '' ? '[]' : h.content.batchEdits) + ']]></batchEdits>'
                 + '    <translateContent>' + _.escape(h.content.translateContent) + '</translateContent>'

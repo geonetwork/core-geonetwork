@@ -1,5 +1,5 @@
 //=============================================================================
-//===	Copyright (C) 2001-2025 Food and Agriculture Organization of the
+//===	Copyright (C) 2001-2026 Food and Agriculture Organization of the
 //===	United Nations (FAO-UN), United Nations World Food Programme (WFP)
 //===	and United Nations Environment Programme (UNEP)
 //===
@@ -954,6 +954,7 @@ public abstract class AbstractHarvester<T extends HarvestResult, P extends Abstr
         harvesterSettingsManager.add(ID_PREFIX + contentId, "importxslt", params.getImportXslt());
         harvesterSettingsManager.add(ID_PREFIX + contentId, "batchEdits", params.getBatchEdits());
         harvesterSettingsManager.add(ID_PREFIX + contentId, "validate", params.getValidate());
+        harvesterSettingsManager.add(ID_PREFIX + contentId, "saveValidationStatus", params.isSaveValidationStatus());
         harvesterSettingsManager.add(ID_PREFIX + contentId, "translateContent", params.isTranslateContent());
         harvesterSettingsManager.add(ID_PREFIX + contentId, "translateContentLangs", params.getTranslateContentLangs());
         harvesterSettingsManager.add(ID_PREFIX + contentId, "translateContentFields", params.getTranslateContentFields());
@@ -1035,6 +1036,7 @@ public abstract class AbstractHarvester<T extends HarvestResult, P extends Abstr
             add(res, "datasetUuidExist", result.datasetUuidExist);
             add(res, "privilegesAppendedOnExistingRecord", result.privilegesAppendedOnExistingRecord);
             add(res, "doesNotValidate", result.doesNotValidate);
+            add(res, "invalidMetadata", result.invalidMetadata);
             add(res, "xpathFilterExcluded", result.xpathFilterExcluded);
             add(res, "duplicatedResource", result.duplicatedResource);
             add(res, "fragmentsMatched", result.fragmentsMatched);

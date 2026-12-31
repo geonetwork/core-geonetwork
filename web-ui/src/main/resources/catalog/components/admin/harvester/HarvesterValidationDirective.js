@@ -27,8 +27,8 @@
   var module = angular.module("gn_harvestervalidation_directive", []);
 
   /**
-   * Provide a list of available XSLT transformation
-   *
+   * Validation option of a harvester, and with data-gn-harvester-validation-save,
+   * the checkbox to save the validation status of harvested records.
    */
   module.directive("gnHarvesterValidation", [
     "$http",
@@ -38,12 +38,14 @@
         replace: true,
         transclude: true,
         scope: {
-          element: "=gnHarvesterValidation"
+          element: "=gnHarvesterValidation",
+          saveStatus: "=?gnHarvesterValidationSave"
         },
         templateUrl:
           "../../catalog/components/admin/harvester/partials/" +
           "harvestervalidation.html",
         link: function (scope, element, attrs) {
+          scope.hasSaveStatus = angular.isDefined(attrs.gnHarvesterValidationSave);
           $http
             .get("admin.harvester.info?type=validation&_content_type=json")
             .then(function (response) {

@@ -140,6 +140,7 @@ public class OaiPmhParams extends AbstractParams {
         copy.xslfilter = xslfilter;
 
         copy.setValidate(getValidate());
+        copy.setSaveValidationStatus(isSaveValidationStatus());
 
         for (Search s : alSearches)
             copy.alSearches.add(s.copy());

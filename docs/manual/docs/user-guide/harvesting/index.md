@@ -62,6 +62,24 @@ The harvesting process goes on until one of the following situations arises:
 
 When a harvester is removed, all metadata records associated with that harvester are removed.
 
+## Validation of harvested records {#validation-of-harvested-records}
+
+Most harvesters have a *Validate records before import* option, which decides which records are rejected, and a *Save the validation status* checkbox, which decides whether the validation status of the harvested records is stored, as for records created in the catalog. The stored status is shown in the record view, and can be used to search and filter records (`valid` field), for example in the editor board.
+
+| Option | Records rejected | Validation run, status not saved | Validation run, status saved |
+|--------|------------------|----------------------------------|------------------------------|
+| Accept all metadata | None | None | XSD and schematron |
+| Accept metadata that are XSD valid | XSD invalid | XSD | XSD and schematron |
+| Accept metadata that are XSD and schematron valid | XSD or schematron invalid | XSD and schematron | XSD and schematron |
+
+-   Rejected records are counted as `doesNotValidate` in the harvest results. When the status is saved, invalid records that are kept are counted as `invalidMetadata`. Both values can be used in the harvest notification emails (`$$doesNotValidate$$`, `$$invalidMetadata$$`).
+-   Each record is validated once, just before it is stored, against the XSD and, when listed above, the schematron rules that apply to the harvester's group (see [Configuring validation levels](../../administrator-guide/managing-metadata-standards/configure-validation.md)). The record is validated as it is stored, after the *XSL transformation*, *Batch edits* and translation options are applied, so the stored status matches the stored record.
+-   When the status is not saved, a record that is added or updated loses the status stored by a previous harvest, as it no longer matches the record.
+-   Only added and updated records are validated. Records that are unchanged on the remote side keep their status. To validate them again, for example after changing the schematron rules, use the validation of a selection of records, or force a full harvest.
+-   Validation takes time. On a test machine with small ISO 19139 records, the XSD check took about 30 ms per record, and the XSD and schematron validation, with the links already checked, about 60 to 90 ms, that is 5 and 10 to 15 minutes for 10,000 records. Saving the status adds a few ms per record. Larger records and more schematron rules take longer. Saving the status with *Accept metadata that are XSD valid* also runs the schematron rules, so these harvests take about three times longer than without saving.
+-   The URL checker schematron (`schematron-rules-url-check`) is not run on harvested records: it checks every link over the network, which would make harvests many times slower. Use the link analysis to check the links of harvested records (see [URL checker](../../administrator-guide/managing-metadata-standards/configure-validation.md#validation-url-check)).
+-   The Simple URL, OGC services, THREDDS and WFS features harvesters do not validate records.
+
 ## Multiple harvesting and hierarchies
 
 Catalogues that use UUIDs to identify metadata records (eg. GeoNetwork) can be harvested several times without having to take care about metadata overlap.

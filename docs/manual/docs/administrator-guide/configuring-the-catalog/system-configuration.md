@@ -587,6 +587,7 @@ The following strings can be used in the subject and templates. They will be rep
 | `$$unretrievable$$`     | Number of metadata unretrievable           |
 | `$$removed$$`           | Number of metadata removed                 |
 | `$$doesNotValidate$$`   | Number of metadata that does not validate  |
+| `$$invalidMetadata$$`   | Number of invalid metadata imported        |
 | `$$harvesterName$$`     | Harvester name                             |
 | `$$harvesterType$$`     | Harvester type                             |
 | `$$errorMsg$$`          | Error message                              |
