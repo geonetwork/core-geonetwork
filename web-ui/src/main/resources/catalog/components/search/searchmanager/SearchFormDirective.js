@@ -142,6 +142,7 @@
 
     this.triggerSearchFn = function (keepPagination) {
       $scope.searching++;
+      $scope.searchFailed = false;
       $scope.searchObj.params = angular.extend(
         {},
         $scope.searchObj.defaultParams || defaultParams,
@@ -240,6 +241,7 @@
           function (data) {
             // data is not an object: this is an error
             if (typeof data !== "object") {
+              $scope.searchFailed = true;
               console.warn(
                 "An error occurred while searching. Response is not an object.",
                 esParams,
@@ -291,6 +293,7 @@
             $scope.$emit("searchFinished", { count: $scope.searchResults.count });
           },
           function (data) {
+            $scope.searchFailed = true;
             console.warn(
               "An error occurred while searching. Bad request.",
               esParams,
@@ -737,7 +740,9 @@
     "gnSearchLocation",
     "gnESService",
     "gnGlobalSettings",
-    function (gnSearchLocation, gnESService, gnGlobalSettings) {
+    "$translate",
+    "$timeout",
+    function (gnSearchLocation, gnESService, gnGlobalSettings, $translate, $timeout) {
       return {
         restrict: "A",
         scope: true,
@@ -758,6 +763,50 @@
               $(htmlElementOrDefaultSearch).focus();
             }
           };
+
+          // Announce the results to screen readers. The pager can't contain the message,
+          // because it is hidden when there are no results.
+          var unregisterPagination = scope.$watch("hasPagination", function () {
+            if (!scope.hasPagination) return;
+            unregisterPagination();
+
+            var status = $('<span class="sr-only" role="status"></span>').appendTo(
+              element
+            );
+            var lastMessage, pending;
+            scope.$watch(
+              function () {
+                var paging = scope.paginationInfo;
+                return !scope.searching && !scope.searchFailed && paging.resultsCount > 0
+                  ? paging.resultsCount +
+                      " " +
+                      $translate.instant("results") +
+                      ", " +
+                      paging.from +
+                      " - " +
+                      paging.to
+                  : "";
+              },
+              function (message) {
+                $timeout.cancel(pending);
+                status.text("");
+                if (message) {
+                  // Screen readers may skip a message equal to the previous one:
+                  // add a non-breaking space to announce the same count again.
+                  if (message === lastMessage) message += "\u00a0";
+                  lastMessage = message;
+                  // Wait for the filters to restore the focus, which interrupts the message
+                  pending = $timeout(
+                    function () {
+                      status.text(message);
+                    },
+                    150,
+                    false
+                  );
+                }
+              }
+            );
+          });
 
           var waitForPagination = function () {
             // wait for pagination to be set before triggering search

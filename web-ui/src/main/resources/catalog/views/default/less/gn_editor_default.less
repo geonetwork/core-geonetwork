@@ -129,7 +129,8 @@
       border-radius: @gn-border-radius;
       &:focus {
         border-color: @brand-info;
-        outline: 0;
+        outline: 2px auto Highlight; // Firefox
+        outline: 2px auto -webkit-focus-ring-color;
         box-shadow: none;
       }
     }
