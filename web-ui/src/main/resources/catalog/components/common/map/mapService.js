@@ -2174,7 +2174,6 @@
               try {
                 options = ol.source.WMTS.optionsFromCapabilities(cap, {
                   layer: getCapLayer.Identifier,
-                  matrixSet: map.getView().getProjection().getCode(),
                   projection: map.getView().getProjection().getCode()
                 });
               } catch (e) {
