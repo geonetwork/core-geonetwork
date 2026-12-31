@@ -112,6 +112,15 @@
             angular.isDefined(attrs.enableHotKeys) &&
             gnGlobalSettings.gnCfg.mods.global.hotkeys
           ) {
+            // The arrow keys also move the map, when it has the focus
+            var skipIfAlreadyHandled = function (callback) {
+              return function (event) {
+                if (!event.defaultPrevented) {
+                  callback();
+                }
+              };
+            };
+
             hotkeys
               .bindTo(scope)
               .add({
@@ -122,12 +131,12 @@
               .add({
                 combo: "left",
                 description: $translate.instant("hotkeyPreviousPage"),
-                callback: scope.previous
+                callback: skipIfAlreadyHandled(scope.previous)
               })
               .add({
                 combo: "right",
                 description: $translate.instant("hotkeyNextPage"),
-                callback: scope.next
+                callback: skipIfAlreadyHandled(scope.next)
               })
               .add({
                 combo: "ctrl+right",

@@ -10,6 +10,24 @@
   overflow-wrap: anywhere; // breaks long "unbreakable" strings if necessary
 }
 
+// The outline is drawn over the map, as the map layers cover the outline of the viewport
+.ol-viewport:focus {
+  outline: 0;
+}
+.ol-viewport:focus-visible::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  outline: 2px auto Highlight;
+  outline: 2px auto -webkit-focus-ring-color;
+  outline-offset: -3px;
+  pointer-events: none;
+}
+
 [gn-main-viewer],
 .gn-main-viewer {
   position: relative;
@@ -46,7 +64,7 @@
       }
     }
   }
-  @media screen and (max-height: 768px) {
+  @media screen and (max-height: 860px) {
     .control-tools {
       button:focus [role="tooltip"],
       button:hover [role="tooltip"] {
@@ -57,6 +75,14 @@
       }
       .btn-3d:hover [role="tooltip"] {
         margin-left: -1.7em;
+      }
+      .btn-pan:focus [role="tooltip"],
+      .btn-pan:hover [role="tooltip"] {
+        margin-left: 4.3em;
+      }
+      // Avoid two tooltips in the same row
+      &:hover button:focus:not(:hover) [role="tooltip"] {
+        clip: rect(1px, 1px, 1px, 1px);
       }
     }
   }
@@ -222,9 +248,14 @@
     .badge-right {
       display: none;
     }
-    @media screen and (max-height: 768px) {
+    @media screen and (max-height: 860px) {
       left: @viewport-padding;
-      grid-template-columns: 0 2.8em;
+      // Two columns, to fit in low windows
+      grid-template-columns: 2.8em 2.8em;
+      grid-auto-flow: dense;
+      .btn-pan {
+        grid-column: 1;
+      }
       .badge-right {
         margin-top: -30px;
         display: inline-block;
@@ -847,8 +878,8 @@ gn-features-tables,
   border-top-left-radius: 3px;
   border-top-right-radius: 3px;
   z-index: 85;
-  @media screen and (max-height: 768px) {
-    left: 4.5em;
+  @media screen and (max-height: 860px) {
+    left: 7.3em;
   }
   .nav li a {
     background: rgba(255, 255, 255, 0.5);

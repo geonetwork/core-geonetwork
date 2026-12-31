@@ -22,11 +22,12 @@ The map viewer has a number of features to explore the data:
 
 * Interactive map used to preview content.
   
-  Use the mouse to pan and zoom the map.
+  Use the mouse to pan and zoom the map. With the keyboard, press ++tab++ until the map
+  is outlined, then use the arrow keys to pan, and ++plus++ and ++minus++ to zoom.
 
 * Controls used to add and manage map contents.
 
-* Navigation including **Zoom in**, **Zoom out**, **Zoom to extent**.
+* Navigation including buttons to move the map, **Zoom in**, **Zoom out**, **Zoom to extent**.
 
 * Location search including searching for your current position.
 

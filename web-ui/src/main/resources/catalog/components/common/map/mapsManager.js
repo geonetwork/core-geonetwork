@@ -114,6 +114,7 @@
     "$location",
     "gnSearchLocation",
     "gnLangs",
+    "$translate",
     function (
       $q,
       gnMap,
@@ -122,7 +123,8 @@
       $rootScope,
       $location,
       gnSearchLocation,
-      gnLangs
+      gnLangs,
+      $translate
     ) {
       var mapParams = {};
       if (gnSearchLocation.isMap()) {
@@ -196,6 +198,21 @@
                 ? [new ol.control.Attribution()]
                 : [new ol.control.Zoom(), new ol.control.Attribution()]
           });
+
+          // Allow to focus the map and move it with the arrow keys. Set in the viewport, as
+          // OpenLayers requires the focus to use the mouse if the map target has a tabindex.
+          var viewport = $(map.getViewport()).attr({
+            tabindex: "0",
+            role: "application"
+          });
+          $translate("mapKeyboardLabel")
+            .catch(function () {
+              // Not translated in this language
+              return $translate("map");
+            })
+            .then(function (label) {
+              viewport.attr("aria-label", label);
+            });
 
           // Store map type name property
           map.set("type", type);
