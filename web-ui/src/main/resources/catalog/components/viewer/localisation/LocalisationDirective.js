@@ -138,9 +138,10 @@
             }
           });
 
+          // Close the results when clicking the map. The click also moves the focus from the
+          // input to the map, so the results open again the next time the input gets the focus.
           scope.map.on("click", function () {
             scope.$apply(function () {
-              $(":focus").blur();
               scope.collapsed = true;
             });
           });

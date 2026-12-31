@@ -10,6 +10,24 @@
   overflow-wrap: anywhere; // breaks long "unbreakable" strings if necessary
 }
 
+// The outline is drawn over the map, as the map layers cover the outline of the viewport
+.ol-viewport:focus {
+  outline: 0;
+}
+.ol-viewport:focus-visible::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  outline: 2px auto Highlight;
+  outline: 2px auto -webkit-focus-ring-color;
+  outline-offset: -3px;
+  pointer-events: none;
+}
+
 [gn-main-viewer],
 .gn-main-viewer {
   position: relative;

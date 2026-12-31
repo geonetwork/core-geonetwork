@@ -165,6 +165,7 @@
     "recordOwner": "Record owner",
     "groupRecordOwner": "Group record owner",
     "map": "Map",
+    "mapKeyboardLabel": "Map. Use the arrow keys to move it, and + and - to zoom",
     "makeYourMap": "Map",
     "metadataPOCs": "Contact for the metadata",
     "month": "Month",
