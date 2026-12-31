@@ -855,7 +855,6 @@
             singleTileWMS: true,
             isSaveMapInCatalogAllowed: true,
             isExportMapAsImageEnabled: true,
-            isAccessible: false,
             storage: "sessionStorage",
             bingKey: "",
             listOfServices: {
