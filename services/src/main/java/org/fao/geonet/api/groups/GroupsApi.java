@@ -25,7 +25,6 @@ package org.fao.geonet.api.groups;
 
 import com.google.common.base.Functions;
 import com.google.common.collect.Lists;
-import jeeves.component.ProfileManager;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -358,12 +357,12 @@ public class GroupsApi {
     @ResponseStatus(value = HttpStatus.OK)
     @PreAuthorize("hasAuthority('UserAdmin')")
     @ApiResponses(value = {
-        @ApiResponse(responseCode = "200", description = "List of users in that group, including their highest group-specific profile."),
+        @ApiResponse(responseCode = "200", description = "List of users in that group."),
         @ApiResponse(responseCode = "404", description = ApiParams.API_RESPONSE_RESOURCE_NOT_FOUND),
         @ApiResponse(responseCode = "403", description = ApiParams.API_RESPONSE_NOT_ALLOWED_ONLY_USER_ADMIN)
     })
     @ResponseBody
-    public List<GroupUserResponse> getGroupUsers(
+    public List<User> getGroupUsers(
         @Parameter(
             description = API_PARAM_GROUP_IDENTIFIER
         )
@@ -377,36 +376,8 @@ public class GroupsApi {
                 MSG_GROUP_WITH_IDENTIFIER_NOT_FOUND, groupIdentifier
             ));
         }
-        Specification<UserGroup> groupSpec = UserGroupSpecs.hasGroupId(groupIdentifier);
-
-        List<User> users = userRepository.findAllUsersInUserGroups(groupSpec);
-        List<UserGroup> userGroups = userGroupRepository.findAll(groupSpec);
-
-        // Collect the profiles for each user in the group.
-        Map<Integer, Set<Profile>> profilesByUserId = new HashMap<>();
-
-        for (UserGroup userGroup : userGroups) {
-            int userId = userGroup.getId().getUserId();
-
-            Set<Profile> profiles = profilesByUserId.computeIfAbsent(
-            userId, id -> new HashSet<>());
-
-            profiles.add(userGroup.getProfile());
-        }
-
-        // Build the response with the highest group profile for each user.
-        List<GroupUserResponse> result = new ArrayList<>();
-
-        for (User user : users) {
-            Set<Profile> groupProfiles = profilesByUserId.getOrDefault(
-            user.getId(), Collections.emptySet());
-
-            Profile highestProfile = ProfileManager.getHighestProfile(
-            groupProfiles.toArray(Profile[]::new));
-
-            result.add(new GroupUserResponse(user, highestProfile));
-        }
-        return result;
+        return userRepository.findAllUsersInUserGroups(
+            UserGroupSpecs.hasGroupId(groupIdentifier));
     }
 
     @io.swagger.v3.oas.annotations.Operation(

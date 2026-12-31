@@ -32,8 +32,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
 import org.fao.geonet.api.FieldNameExclusionStrategy;
 import org.fao.geonet.api.JsonFieldNamingStrategy;
@@ -56,7 +54,9 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-import static org.hamcrest.Matchers.*;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -160,64 +160,6 @@ public class GroupsApiTest extends AbstractServiceIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", hasSize(2)))
             .andExpect(content().contentType(API_JSON_EXPECTED_ENCODING));
-    }
-
-    @Test
-    public void getHighestGroupProfileForUsers() throws Exception {
-        Group sampleGroup = _groupRepo.findByName("sample");
-        User userAdmin = _userRepo.findOneByUsername("testuser-useradmin");
-
-        userAdmin.setProfile(Profile.UserAdmin);
-
-        // Assign another profile in the requested group
-        _userGroupRepo.saveAndFlush(new UserGroup().setGroup(sampleGroup)
-            .setProfile(Profile.Editor).setUser(userAdmin));
-
-        _userGroupRepo.saveAndFlush(new UserGroup().setGroup(sampleGroup)
-                   .setProfile(Profile.Reviewer).setUser(userAdmin));
-
-        // Assign the global profile in another group, with a higher profile, and it should not affect the groupHighestProfile for the group named sample
-        Group otherGroup = new Group();
-        otherGroup.setName("other-profile-group");
-        otherGroup = _groupRepo.saveAndFlush(otherGroup);
-        _userGroupRepo.saveAndFlush(new UserGroup().setGroup(otherGroup)
-        .setProfile(Profile.UserAdmin).setUser(userAdmin));
-
-        this.mockMvc = MockMvcBuilders.webAppContextSetup(this.wac).build();
-        this.mockHttpSession = loginAsAdmin();
-
-        //Check for two users being in the one specific group requested
-        MvcResult result = this.mockMvc.perform(get("/srv/api/groups/" + sampleGroup.getId() + "/users")
-        .session(this.mockHttpSession)
-        .accept(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$", hasSize(2)))
-        .andReturn();
-
-        ObjectMapper mapper = new ObjectMapper();
-        JsonNode groupUsers = mapper.readTree(result.getResponse().getContentAsString());
-        for (JsonNode groupUser : groupUsers) {
-            int userId = groupUser.get("id").asInt();
-
-            if(userId == userAdmin.getId()) {
-                Assert.assertEquals("Reviewer", groupUser.get("groupHighestProfile").asText());
-
-                //Check to make sure previously defined profile field was not improperly overwritten
-                Assert.assertEquals("UserAdmin", groupUser.get("profile").asText());
-            } else {
-                Assert.assertEquals("Editor", groupUser.get("groupHighestProfile").asText());
-
-                //Check the value of previously defined profile field
-                Assert.assertEquals("Editor", groupUser.get("profile").asText());
-            }
-        }
-
-        this.mockMvc.perform(get("/srv/api/groups/" + otherGroup.getId() + "/users")
-            .session(this.mockHttpSession).accept(MediaType.APPLICATION_JSON))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$", hasSize(1)))
-            .andExpect(jsonPath("$[?(@.username == 'testuser-useradmin')].profile", contains("UserAdmin")))
-            .andExpect(jsonPath("$[?(@.username == 'testuser-useradmin')].groupHighestProfile", contains("UserAdmin")));
     }
 
     @Test
