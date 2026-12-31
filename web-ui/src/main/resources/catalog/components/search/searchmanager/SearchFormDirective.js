@@ -142,6 +142,7 @@
 
     this.triggerSearchFn = function (keepPagination) {
       $scope.searching++;
+      $scope.searchFailed = false;
       $scope.searchObj.params = angular.extend(
         {},
         $scope.searchObj.defaultParams || defaultParams,
@@ -240,6 +241,7 @@
           function (data) {
             // data is not an object: this is an error
             if (typeof data !== "object") {
+              $scope.searchFailed = true;
               console.warn(
                 "An error occurred while searching. Response is not an object.",
                 esParams,
@@ -291,6 +293,7 @@
             $scope.$emit("searchFinished", { count: $scope.searchResults.count });
           },
           function (data) {
+            $scope.searchFailed = true;
             console.warn(
               "An error occurred while searching. Bad request.",
               esParams,
@@ -774,7 +777,7 @@
             scope.$watch(
               function () {
                 var paging = scope.paginationInfo;
-                return !scope.searching && paging.resultsCount > 0
+                return !scope.searching && !scope.searchFailed && paging.resultsCount > 0
                   ? paging.resultsCount +
                       " " +
                       $translate.instant("results") +
