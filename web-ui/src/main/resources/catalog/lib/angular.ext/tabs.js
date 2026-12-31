@@ -88,6 +88,9 @@ angular.module('ui.bootstrap.tabs', [])
         controller: 'TabsetController',
         templateUrl: '../../catalog/lib/angular.ext/template/tabset.html',
         link: function(scope, element, attrs) {
+          // Roles set in <tabset> and <tab> are copied to the container and the list items,
+          // but should be in the list and the links, see the templates.
+          element.removeAttr('role');
           scope.vertical = angular.isDefined(attrs.vertical) ? scope.$parent.$eval(attrs.vertical) : false;
           scope.justified = angular.isDefined(attrs.justified) ? scope.$parent.$eval(attrs.justified) : false;
         }
@@ -180,7 +183,8 @@ angular.module('ui.bootstrap.tabs', [])
         restrict: 'EA',
         replace: true,
         template: '<li ng-class="{active: active, disabled: disabled}">' +
-            '<a href="" ng-click="select()" tab-heading-transclude>{{heading}}</a>' +
+            '<a href="" role="tab" aria-selected="{{!!active}}" aria-disabled="{{!!disabled}}" ' +
+            'ng-click="select()" ng-keydown="selectOnSpace($event)" tab-heading-transclude>{{heading}}</a>' +
         '</li>',
         transclude: true,
         scope: {
@@ -195,6 +199,7 @@ angular.module('ui.bootstrap.tabs', [])
         },
         compile: function(elm, attrs, transclude) {
           return function postLink(scope, elm, attrs, tabsetCtrl) {
+            elm.attr('role', 'presentation');
             scope.$watch('active', function(active) {
               if (active) {
                 tabsetCtrl.select(scope);
@@ -211,6 +216,14 @@ angular.module('ui.bootstrap.tabs', [])
             scope.select = function() {
               if ( !scope.disabled ) {
                 scope.active = true;
+              }
+            };
+
+            // Links are only activated with Enter, tabs are expected to be selected also with Space.
+            scope.selectOnSpace = function($event) {
+              if ($event.which === 32) {
+                $event.preventDefault();
+                scope.select();
               }
             };
 
