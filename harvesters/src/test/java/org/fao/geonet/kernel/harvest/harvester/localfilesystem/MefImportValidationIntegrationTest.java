@@ -28,17 +28,29 @@ import static org.junit.Assert.fail;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import jeeves.server.context.ServiceContext;
+import org.fao.geonet.Logger;
 import org.fao.geonet.domain.AbstractMetadata;
 import org.fao.geonet.domain.MetadataType;
 import org.fao.geonet.domain.MetadataValidation;
 import org.fao.geonet.exceptions.UnAuthorizedException;
+import org.fao.geonet.kernel.DataManager;
+import org.fao.geonet.kernel.GeonetworkDataDirectory;
 import org.fao.geonet.kernel.HarvestValidationEnum;
+import org.fao.geonet.kernel.datamanager.IMetadataManager;
 import org.fao.geonet.kernel.datamanager.IMetadataUtils;
 import org.fao.geonet.kernel.datamanager.base.BaseMetadataValidator;
 import org.fao.geonet.kernel.harvest.AbstractHarvesterServiceIntegrationTest;
@@ -52,7 +64,9 @@ import org.fao.geonet.schema.iso19139.ISO19139Namespaces;
 import org.fao.geonet.utils.Xml;
 import org.jdom.Element;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 
@@ -64,7 +78,15 @@ import org.springframework.test.context.ContextConfiguration;
 public class MefImportValidationIntegrationTest extends AbstractHarvesterServiceIntegrationTest {
 
     private static final String SAMPLES = "/org/fao/geonet/kernel/harvest/harvester/webdav/";
+    private static final String FEATURE_CATALOGUE =
+        "<gfc:FC_FeatureCatalogue xmlns:gfc=\"http://www.isotc211.org/2005/gfc\"/>";
+    private static final String HARVESTER_UUID = "mef-harvester-uuid";
 
+    @Rule
+    public TemporaryFolder folder = new TemporaryFolder();
+
+    @Autowired
+    private IMetadataManager metadataManager;
     @Autowired
     private IMetadataUtils metadataUtils;
     @Autowired
@@ -129,6 +151,244 @@ public class MefImportValidationIntegrationTest extends AbstractHarvesterService
         assertEquals("The existing record must not be validated (#9432)", 0, result.doesNotValidate);
     }
 
+    @Test
+    public void existingRecordsOfARejectedMefAreKept() throws Exception {
+        HarvestResult harvestResult = visitMef2WithExistingRecords(AbstractParams.OverrideUuid.OVERRIDE, true);
+
+        assertEquals(1, harvestResult.doesNotValidate);
+    }
+
+    @Test
+    public void existingRecordsOfASkippedMefAreKept() throws Exception {
+        HarvestResult harvestResult = visitMef2WithExistingRecords(AbstractParams.OverrideUuid.SKIP, true);
+
+        assertEquals(1, harvestResult.uuidSkipped);
+        assertEquals(0, harvestResult.doesNotValidate);
+    }
+
+    /** info.xml is optional in MEF 2: the UUID is read from the metadata. */
+    @Test
+    public void existingRecordsOfARejectedMefWithoutInfoAreKept() throws Exception {
+        HarvestResult harvestResult = visitMef2WithExistingRecords(AbstractParams.OverrideUuid.OVERRIDE, false);
+
+        assertEquals(1, harvestResult.doesNotValidate);
+    }
+
+    /** The importer ignores the files with an unknown schema, and doesn't check the file extension. */
+    @Test
+    public void existingRecordBesidesFilesWithUnknownSchemaIsKept() throws Exception {
+        AbstractMetadata existing = harvestedRecord();
+
+        LocalFsHarvesterFileVisitor visitor = visit(params(AbstractParams.OverrideUuid.OVERRIDE), mef(
+            "record/metadata/a.xml", "<foo/>",
+            "record/metadata/metadata.XML", invalidRecord(existing.getUuid()),
+            "record/metadata/z.xml", "<foo/>"));
+
+        assertEquals(1, visitor.getResult().doesNotValidate);
+        assertEquals(Collections.singleton(existing.getId()), visitor.getListOfRecords());
+    }
+
+    @Test
+    public void existingRecordOfAMef2WithBrokenInfoIsKept() throws Exception {
+        AbstractMetadata existing = harvestedRecord();
+
+        LocalFsHarvesterFileVisitor visitor = visit(params(AbstractParams.OverrideUuid.OVERRIDE), mef(
+            "record/metadata/metadata.xml", invalidRecord(existing.getUuid()),
+            "record/info.xml", "<info><general>"));
+
+        assertEquals(1, visitor.getResult().unretrievable);
+        assertEquals(Collections.singleton(existing.getId()), visitor.getListOfRecords());
+    }
+
+    @Test
+    public void existingRecordOfARejectedMef1IsKept() throws Exception {
+        AbstractMetadata existing = harvestedRecord();
+
+        LocalFsHarvesterFileVisitor visitor = visit(params(AbstractParams.OverrideUuid.OVERRIDE), mef(
+            "metadata.xml", invalidRecord(existing.getUuid()),
+            "info.xml", info(existing.getUuid())));
+
+        assertEquals(1, visitor.getResult().doesNotValidate);
+        assertEquals(Collections.singleton(existing.getId()), visitor.getListOfRecords());
+    }
+
+    @Test
+    public void existingRecordOfAMef1WithoutInfoIsKept() throws Exception {
+        AbstractMetadata existing = harvestedRecord();
+
+        LocalFsHarvesterFileVisitor visitor = visit(params(AbstractParams.OverrideUuid.OVERRIDE), mef(
+            "metadata.xml", invalidRecord(existing.getUuid())));
+
+        assertEquals(1, visitor.getResult().unretrievable);
+        assertEquals(Collections.singleton(existing.getId()), visitor.getListOfRecords());
+    }
+
+    /** Without info.xml the importer reads the UUID after the XSL transformation. */
+    @Test
+    public void existingRecordIsFoundWithTheUuidSetByTheXslTransformation() throws Exception {
+        AbstractMetadata existing = harvestedRecord();
+        String xslt = "schema:iso19139:convert/mef-test-set-uuid";
+        Path xsltFile = context.getBean(GeonetworkDataDirectory.class).getXsltConversion(xslt);
+        Files.createDirectories(xsltFile.getParent());
+        Files.write(xsltFile, ("<xsl:stylesheet version=\"2.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\""
+            + " xmlns:gmd=\"" + ISO19139Namespaces.GMD.getURI() + "\" xmlns:gco=\"" + ISO19139Namespaces.GCO.getURI() + "\">"
+            + "<xsl:template match=\"@*|node()\"><xsl:copy><xsl:apply-templates select=\"@*|node()\"/></xsl:copy></xsl:template>"
+            + "<xsl:template match=\"gmd:fileIdentifier/gco:CharacterString\"><xsl:copy>" + existing.getUuid()
+            + "</xsl:copy></xsl:template></xsl:stylesheet>").getBytes(StandardCharsets.UTF_8));
+        try {
+            LocalFilesystemParams params = params(AbstractParams.OverrideUuid.OVERRIDE);
+            params.setImportXslt(xslt);
+
+            LocalFsHarvesterFileVisitor visitor = visit(params, mef(
+                "record/metadata/metadata.xml", invalidRecord("uuid-before-the-transformation")));
+
+            assertEquals(1, visitor.getResult().doesNotValidate);
+            assertEquals(Collections.singleton(existing.getId()), visitor.getListOfRecords());
+        } finally {
+            Files.deleteIfExists(xsltFile);
+        }
+    }
+
+    /** The feature catalogue is stored as another record, with a generated UUID that is not in the file. */
+    @Test
+    public void featureCatalogueOfASkippedMefIsKept() throws Exception {
+        String uuid = "mef-with-feature-catalogue";
+        LocalFilesystemParams params = params(AbstractParams.OverrideUuid.SKIP);
+        Path mefFile = mef(
+            "record/metadata/metadata.xml", validRecord(uuid),
+            "record/applschema/metadata.xml", FEATURE_CATALOGUE,
+            "record/info.xml", info(uuid));
+
+        LocalFsHarvesterFileVisitor firstHarvest = visit(params, mefFile);
+        assertEquals("The record and its feature catalogue must be imported", 2, firstHarvest.getListOfRecords().size());
+
+        LocalFsHarvesterFileVisitor secondHarvest = visit(params, mefFile);
+        assertEquals(1, secondHarvest.getResult().uuidSkipped);
+        assertEquals(firstHarvest.getListOfRecords(), secondHarvest.getListOfRecords());
+    }
+
+    /** The record is updated, but the import fails before its new feature catalogue is stored. */
+    @Test
+    public void featureCatalogueIsKeptWhenTheNewOneFailsToImport() throws Exception {
+        String uuid = "mef-with-wrong-feature-catalogue";
+        LocalFilesystemParams params = params(AbstractParams.OverrideUuid.OVERRIDE);
+
+        LocalFsHarvesterFileVisitor firstHarvest = visit(params, mef(
+            "record/metadata/metadata.xml", validRecord(uuid),
+            "record/applschema/metadata.xml", FEATURE_CATALOGUE,
+            "record/info.xml", info(uuid)));
+        assertEquals("The record and its feature catalogue must be imported", 2, firstHarvest.getListOfRecords().size());
+
+        LocalFsHarvesterFileVisitor secondHarvest = visit(params, mef(
+            "record/metadata/metadata.xml", validRecord(uuid),
+            "record/applschema/metadata.xml", "<foo/>",
+            "record/info.xml", info(uuid)));
+        assertEquals(1, secondHarvest.getResult().unretrievable);
+        assertEquals(firstHarvest.getListOfRecords(), secondHarvest.getListOfRecords());
+    }
+
+    /**
+     * The first record is imported with a new feature catalogue in each harvest, and the second one is rejected: the
+     * feature catalogues of the previous harvests must not be kept.
+     */
+    @Test
+    public void replacedFeatureCatalogueOfAPartiallyImportedMefIsNotKept() throws Exception {
+        LocalFilesystemParams params = params(AbstractParams.OverrideUuid.OVERRIDE);
+        // The zip file system lists the last folder first
+        Path mefFile = mef(
+            "invalid/metadata/metadata.xml", invalidRecord("partial-mef-invalid"),
+            "invalid/info.xml", info("partial-mef-invalid"),
+            "valid/metadata/metadata.xml", validRecord("partial-mef-valid"),
+            "valid/applschema/metadata.xml", FEATURE_CATALOGUE,
+            "valid/info.xml", info("partial-mef-valid"));
+
+        for (int harvest = 1; harvest <= 3; harvest++) {
+            LocalFsHarvesterFileVisitor visitor = visit(params, mefFile);
+
+            assertEquals(1, visitor.getResult().doesNotValidate);
+            assertEquals("The first record and its feature catalogue must be imported", 2, visitor.getResult().addedMetadata);
+            assertEquals("Harvest " + harvest, 2, visitor.getListOfRecords().size());
+        }
+    }
+
+    /**
+     * Visits a MEF 2 file with two XSD-invalid records, both already in the catalogue. The import stops at the first
+     * one, but both must be in the list of records that the harvester doesn't remove at the end of the harvest.
+     */
+    private HarvestResult visitMef2WithExistingRecords(AbstractParams.OverrideUuid policy, boolean withInfo) throws Exception {
+        AbstractMetadata first = harvestedRecord();
+        AbstractMetadata second = harvestedRecord();
+        harvestedRecord(); // not in the file: must not be in the list
+
+        List<String> entries = new ArrayList<>();
+        for (AbstractMetadata record : Arrays.asList(first, second)) {
+            String uuid = record.getUuid();
+            entries.addAll(Arrays.asList(uuid + "/metadata/metadata.xml", invalidRecord(uuid)));
+            if (withInfo) {
+                entries.addAll(Arrays.asList(uuid + "/info.xml", info(uuid)));
+            }
+        }
+
+        LocalFsHarvesterFileVisitor visitor = visit(params(policy), mef(entries.toArray(new String[0])));
+
+        assertEquals(0, visitor.getResult().unretrievable);
+        assertEquals(new HashSet<>(Arrays.asList(first.getId(), second.getId())), visitor.getListOfRecords());
+        return visitor.getResult();
+    }
+
+    private LocalFsHarvesterFileVisitor visit(LocalFilesystemParams params, Path mefFile) throws Exception {
+        LocalFilesystemHarvester harvester = mock(LocalFilesystemHarvester.class);
+        when(harvester.getLogger()).thenReturn(mock(Logger.class));
+        try (LocalFsHarvesterFileVisitor visitor =
+                 new LocalFsHarvesterFileVisitor(new AtomicBoolean(false), context, params, harvester)) {
+            visitor.visitFile(mefFile, Files.readAttributes(mefFile, BasicFileAttributes.class));
+            return visitor;
+        }
+    }
+
+    private LocalFilesystemParams params(AbstractParams.OverrideUuid policy) {
+        LocalFilesystemParams params = new LocalFilesystemParams(context.getBean(DataManager.class));
+        params.setUuid(HARVESTER_UUID);
+        params.setImportXslt("none");
+        params.setOwnerId("1");
+        params.setOwnerIdGroup("2");
+        params.setOverrideUuid(policy);
+        params.setValidate(HarvestValidationEnum.XSDVALIDATION);
+        params.recordType = "n";
+        return params;
+    }
+
+    /** @param entries the path and the content of each file of the MEF, alternated. */
+    private Path mef(String... entries) throws Exception {
+        Path mefFile = folder.newFolder().toPath().resolve("records.zip");
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(mefFile))) {
+            for (int i = 0; i < entries.length; i += 2) {
+                zip.putNextEntry(new ZipEntry(entries[i]));
+                zip.write(entries[i + 1].getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        return mefFile;
+    }
+
+    private static String info(String uuid) {
+        return "<info version=\"1.1\"><general><uuid>" + uuid + "</uuid><schema>iso19139</schema></general>"
+            + "<categories/><privileges/><public/><private/></info>";
+    }
+
+    private String validRecord(String uuid) throws Exception {
+        return Xml.getString(withUuid(sample("validMd.xml"), uuid));
+    }
+
+    private String invalidRecord(String uuid) throws Exception {
+        return Xml.getString(withUuid(sample("invalidMd.xml"), uuid));
+    }
+
+    private AbstractMetadata harvestedRecord() throws Exception {
+        AbstractMetadata metadata = injectMetadataInDb(sample("validMd.xml"), context);
+        metadata.getHarvestInfo().setHarvested(true).setUuid(HARVESTER_UUID);
+        return metadataManager.save(metadata);
+    }
+
     /** Same validator as {@code LocalFsHarvesterFileVisitor#processMef}. */
     private List<String> importFile(Element md, MEFLib.UuidAction uuidAction, HarvestValidationEnum mode,
                                     boolean saveStatus) throws Exception {
@@ -155,7 +415,7 @@ public class MefImportValidationIntegrationTest extends AbstractHarvesterService
 
     private static Element withUuid(Element md, String uuid) throws Exception {
         Xml.selectElement(md, "gmd:fileIdentifier/gco:CharacterString",
-            java.util.Arrays.asList(ISO19139Namespaces.GMD, ISO19139Namespaces.GCO)).setText(uuid);
+            Arrays.asList(ISO19139Namespaces.GMD, ISO19139Namespaces.GCO)).setText(uuid);
         return md;
     }
 

@@ -33,7 +33,7 @@ Providing the following information:
         -   Accept metadata that are XSD and schematron valid.
     -   *Save the validation status*: Validates every harvested record and stores its validation status, so harvested records can be filtered by validity. Harvests take longer. See [Validation of harvested records](index.md#validation-of-harvested-records).
 
-        In a MEF file that contains several records, a rejected record stops the import of the records that follow it in that file.
+        In a MEF file that contains several records, a rejected record stops the import of the records that follow it in that file. The records of that file that are already in the catalog are kept.
     -   *XSL transformation to apply*: (Optional)  The referenced XSL transform will be applied to each metadata record before it is added to GeoNetwork.
     -   *Batch edits*: (Optional) Allows to update harvested records, using XPATH syntax. It can be used to add, replace or delete element.
     -   *Category*: (Optional) A GeoNetwork category to assign to each metadata record.

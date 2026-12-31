@@ -34,10 +34,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import jeeves.server.context.ServiceContext;
 import org.fao.geonet.Logger;
@@ -56,6 +57,7 @@ import org.fao.geonet.kernel.harvest.BaseAligner;
 import org.fao.geonet.kernel.harvest.harvester.HarvestResult;
 import org.fao.geonet.repository.GroupRepository;
 import org.fao.geonet.repository.MetadataCategoryRepository;
+import org.fao.geonet.repository.MetadataRelationRepository;
 import org.fao.geonet.repository.MetadataRepository;
 import org.fao.geonet.repository.OperationAllowedRepository;
 import org.jdom.Element;
@@ -123,15 +125,35 @@ public class LocalFilesystemHarvesterTest {
         assertEquals("0", result.getChildText("doesNotValidate"));
     }
 
-    /**
-     * First run of the harvester (no previous result) on a folder with one invalid file, for a record that
-     * this harvester already has in the catalogue.
-     */
+    @Test
+    public void mefFileThatFailsToImportKeepsTheExistingRecord() throws Exception {
+        IMetadataManager metadataManager = mock(IMetadataManager.class);
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(folder.newFile("record.mef").toPath()))) {
+            zip.putNextEntry(new ZipEntry("metadata.xml"));
+            zip.write("<MD_Metadata>".getBytes("UTF-8"));
+            zip.putNextEntry(new ZipEntry("info.xml"));
+            zip.write("<info><general><uuid>uuid-1</uuid></general></info>".getBytes("UTF-8"));
+        }
+
+        Element result = harvestFolder(metadataManager, HarvestValidationEnum.NOVALIDATION, false);
+
+        assertEquals("1", result.getChildText("unretrievable"));
+        assertEquals("0", result.getChildText("removed"));
+        verify(metadataManager, never()).deleteMetadata(any(), any(), any());
+    }
+
     private Element harvestFolderWithAnInvalidFile(IMetadataManager metadataManager, HarvestValidationEnum validation,
                                                          boolean saveValidationStatus) throws Exception {
-        Path file = folder.newFile("record.xml").toPath();
-        Files.write(file, "<MD_Metadata/>".getBytes("UTF-8"));
+        Files.write(folder.newFile("record.xml").toPath(), "<MD_Metadata/>".getBytes("UTF-8"));
+        return harvestFolder(metadataManager, validation, saveValidationStatus);
+    }
 
+    /**
+     * First run of the harvester (no previous result) on the folder, for a record that this harvester already has
+     * in the catalogue and is invalid.
+     */
+    private Element harvestFolder(IMetadataManager metadataManager, HarvestValidationEnum validation,
+                                  boolean saveValidationStatus) throws Exception {
         Metadata existing = new Metadata();
         existing.setId(Integer.parseInt(LOCAL_ID));
         existing.getHarvestInfo().setUuid(HARVESTER_UUID);
@@ -161,6 +183,8 @@ public class LocalFilesystemHarvesterTest {
         when(serviceContext.getBean(IMetadataManager.class)).thenReturn(metadataManager);
         when(serviceContext.getBean(IMetadataValidator.class)).thenReturn(validator);
         when(serviceContext.getBean(MetadataRepository.class)).thenReturn(metadataRepository);
+        MetadataRelationRepository relationRepository = mock(MetadataRelationRepository.class);
+        when(serviceContext.getBean(MetadataRelationRepository.class)).thenReturn(relationRepository);
         MetadataCategoryRepository categoryRepository = mock(MetadataCategoryRepository.class);
         when(serviceContext.getBean(MetadataCategoryRepository.class)).thenReturn(categoryRepository);
         GroupRepository groupRepository = mock(GroupRepository.class);

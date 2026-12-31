@@ -31,6 +31,7 @@ import jeeves.server.context.ServiceContext;
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.lang.time.DateUtils;
 import org.fao.geonet.ApplicationContextHolder;
+import org.fao.geonet.ZipUtil;
 import org.fao.geonet.domain.AbstractMetadata;
 import org.fao.geonet.domain.ISODate;
 import org.fao.geonet.domain.Metadata;
@@ -49,6 +50,7 @@ import org.fao.geonet.kernel.harvest.harvester.HarvesterUtil;
 import org.fao.geonet.kernel.harvest.harvester.csw.Aligner;
 import org.fao.geonet.kernel.mef.Importer;
 import org.fao.geonet.kernel.mef.MEFLib;
+import org.fao.geonet.repository.MetadataRelationRepository;
 import org.fao.geonet.repository.MetadataRepository;
 import org.fao.geonet.repository.Updater;
 import org.fao.geonet.utils.Xml;
@@ -61,6 +63,8 @@ import org.json.XML;
 
 import javax.annotation.Nonnull;
 import java.io.IOException;
+import java.nio.file.DirectoryStream;
+import java.nio.file.FileSystem;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -87,6 +91,10 @@ class LocalFsHarvesterFileVisitor extends SimpleFileVisitor<Path> implements Aut
     private final BaseAligner aligner;
     private final CategoryMapper localCateg;
     private final GroupMapper localGroups;
+    /**
+     * Ids of the catalogue records found in the harvested folder, including those left unchanged, skipped or rejected.
+     * The records of this harvester that are not in this list are removed at the end of the harvest.
+     */
     private final Set<Integer> listOfRecords = Sets.newHashSet();
     private final Set<Integer> listOfRecordsToIndex = Sets.newHashSet();
     private boolean transformIt = false;
@@ -469,14 +477,106 @@ class LocalFsHarvesterFileVisitor extends SimpleFileVisitor<Path> implements Aut
         } catch (RecordRejectedException e) {
             // Already counted as doesNotValidate. The other records of a MEF2 file are not imported either.
             harvester.getLogger().info("MEF file {} rejected by validation", filePath);
+            excludeMefRecordsFromRemoval(file);
         } catch (UnAuthorizedException e) {
             // Raised before validation when the record exists and the policy is SKIP.
             harvester.getLogger().debug("MEF file {} skipped: {}", filePath, e.getMessage());
             result.uuidSkipped++;
+            excludeMefRecordsFromRemoval(file);
         } catch (Exception e) {
             harvester.getLogger().error("Error retrieving MEF from file {}, ignoring", filePath);
             harvester.getLogger().error("Error: ",  e);
             result.unretrievable++;
+            excludeMefRecordsFromRemoval(file);
+        }
+    }
+
+    /**
+     * The import of a MEF file stops at the first record that fails, is rejected or is skipped. The records of the
+     * file that are already in the catalogue are still in the harvested folder, so they must not be removed at the
+     * end of the harvest.
+     * <p>
+     * With the RANDOM policy the records are stored with a generated UUID, so they can't be matched with the file.
+     */
+    private void excludeMefRecordsFromRemoval(Path mefFile) {
+        try (FileSystem zipFs = ZipUtil.openZipFs(mefFile)) {
+            // MEF 1 has one record in the root folder, MEF 2 has one folder for each record
+            Path root = zipFs.getRootDirectories().iterator().next();
+            excludeRecordFromRemoval(root);
+            try (DirectoryStream<Path> folders = Files.newDirectoryStream(root, Files::isDirectory)) {
+                for (Path folder : folders) {
+                    excludeRecordFromRemoval(folder);
+                }
+            }
+        } catch (Exception e) {
+            harvester.getLogger().warning(String.format(
+                "Can't read the records of the MEF file %s, its existing records may be removed. Error is: %s",
+                mefFile, e.getMessage()));
+        }
+    }
+
+    private void excludeRecordFromRemoval(Path recordFolder) throws Exception {
+        String infoUuid = getUuidFromInfo(recordFolder.resolve("info.xml"));
+        if (StringUtils.isNotBlank(infoUuid)) {
+            excludeFromRemovalByUuid(infoUuid);
+            return;
+        }
+
+        // Without a UUID in info.xml, use the one of the metadata: metadata.xml in MEF 1, any file in the metadata
+        // folder in MEF 2
+        excludeMetadataFileFromRemoval(recordFolder.resolve("metadata.xml"));
+        Path metadataFolder = recordFolder.resolve("metadata");
+        if (Files.isDirectory(metadataFolder)) {
+            try (DirectoryStream<Path> metadataFiles = Files.newDirectoryStream(metadataFolder)) {
+                for (Path metadataFile : metadataFiles) {
+                    excludeMetadataFileFromRemoval(metadataFile);
+                }
+            }
+        }
+    }
+
+    private String getUuidFromInfo(Path infoFile) {
+        if (!Files.exists(infoFile)) {
+            return null;
+        }
+        try {
+            Element general = Xml.loadFile(infoFile).getChild("general");
+            return general == null ? null : general.getChildText("uuid");
+        } catch (Exception e) {
+            harvester.getLogger().warning(String.format("Can't read %s of a MEF file. Error is: %s", infoFile, e.getMessage()));
+            return null;
+        }
+    }
+
+    private void excludeMetadataFileFromRemoval(Path metadataFile) {
+        if (!Files.isRegularFile(metadataFile)) {
+            return;
+        }
+        try {
+            Element xml = Xml.loadFile(metadataFile);
+            if (transformIt) {
+                // The importer reads the UUID after the transformation
+                xml = Xml.transform(xml, thisXslt);
+            }
+            excludeFromRemovalByUuid(getUuidFromFile(xml, metadataFile, dataMan.autodetectSchema(xml, null)));
+        } catch (Exception e) {
+            // A MEF 2 can have files with an unknown schema besides the record
+            harvester.getLogger().warning(String.format(
+                "Can't read the UUID of %s of a MEF file, its existing record may be removed. Error is: %s",
+                metadataFile, e.getMessage()));
+        }
+    }
+
+    private void excludeFromRemovalByUuid(String uuid) throws Exception {
+        String id = StringUtils.isBlank(uuid) ? null : dataMan.getMetadataId(uuid);
+        if (id != null) {
+            listOfRecords.add(Integer.valueOf(id));
+            // The feature catalogue of a MEF 2 record is stored as a related record, with a generated UUID. Each
+            // import adds a new one: only the last one is kept
+            context.getBean(MetadataRelationRepository.class).findAllById_MetadataId(Integer.parseInt(id)).stream()
+                .mapToInt(relation -> relation.getId().getRelatedId())
+                .max()
+                .ifPresent(listOfRecords::add);
         }
     }
 
