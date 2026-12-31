@@ -93,6 +93,8 @@ public class LocalFilesystemHarvester extends AbstractHarvester<HarvestResult, L
     private HarvestResult align(Path root) throws Exception {
         log.debug("Start of alignment for : " + params.getName());
         try (final LocalFsHarvesterFileVisitor visitor = new LocalFsHarvesterFileVisitor(cancelMonitor, context, params, this)) {
+            // The visitor calls addMetadata / updateMetadata, which count in the same result
+            result = visitor.getResult();
             if (params.recurse) {
                 Files.walkFileTree(root, visitor);
             } else {
@@ -104,7 +106,6 @@ public class LocalFilesystemHarvester extends AbstractHarvester<HarvestResult, L
                     }
                 }
             }
-            result = visitor.getResult();
             log.debug(String.format("Scan directory is done. %d files analyzed.", result.totalMetadata));
             Set<Integer> idsForHarvestingResult = visitor.getListOfRecords();
             Set<Integer> idsResultHs = Sets.newHashSet(idsForHarvestingResult);

@@ -22,27 +22,53 @@
 //==============================================================================
 package org.fao.geonet.kernel.harvest.harvester.localfilesystem;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
 import jeeves.server.context.ServiceContext;
+import org.fao.geonet.Logger;
+import org.fao.geonet.domain.ISODate;
 import org.fao.geonet.domain.Metadata;
+import org.fao.geonet.domain.MetadataValidation;
+import org.fao.geonet.domain.MetadataValidationId;
+import org.fao.geonet.domain.MetadataValidationStatus;
+import org.fao.geonet.domain.Pair;
 import org.fao.geonet.kernel.DataManager;
 import org.fao.geonet.kernel.HarvestValidationEnum;
 import org.fao.geonet.kernel.datamanager.IMetadataManager;
+import org.fao.geonet.kernel.datamanager.IMetadataUtils;
+import org.fao.geonet.kernel.datamanager.IMetadataValidator;
 import org.fao.geonet.kernel.harvest.BaseAligner;
 import org.fao.geonet.kernel.harvest.harvester.HarvestResult;
+import org.fao.geonet.repository.GroupRepository;
+import org.fao.geonet.repository.MetadataCategoryRepository;
+import org.fao.geonet.repository.MetadataRepository;
+import org.fao.geonet.repository.OperationAllowedRepository;
 import org.jdom.Element;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 public class LocalFilesystemHarvesterTest {
     private static final String LOCAL_ID = "5";
+    private static final String HARVESTER_UUID = "harvester-uuid";
+
+    @Rule
+    public TemporaryFolder folder = new TemporaryFolder();
 
     @Test
     public void acceptAllUpdateDoesNotDetectTheSchema() throws Exception {
@@ -71,5 +97,93 @@ public class LocalFilesystemHarvesterTest {
 
         assertTrue(updated);
         verify(dataMan).indexMetadata(eq(LOCAL_ID), any());
+    }
+
+    @Test
+    public void rejectedFileIsCountedAndKeepsTheExistingRecord() throws Exception {
+        IMetadataManager metadataManager = mock(IMetadataManager.class);
+
+        Element result = harvestFolderWithAnInvalidFile(metadataManager, HarvestValidationEnum.SCHEMATRONVALIDATION, false);
+
+        assertEquals("1", result.getChildText("total"));
+        assertEquals("1", result.getChildText("doesNotValidate"));
+        assertEquals("0", result.getChildText("updated"));
+        assertEquals("0", result.getChildText("removed"));
+        verify(metadataManager, never()).deleteMetadata(any(), any(), any());
+    }
+
+    @Test
+    public void invalidFileThatIsAcceptedIsCountedAsInvalid() throws Exception {
+        IMetadataManager metadataManager = mock(IMetadataManager.class);
+
+        Element result = harvestFolderWithAnInvalidFile(metadataManager, HarvestValidationEnum.NOVALIDATION, true);
+
+        assertEquals("1", result.getChildText("updated"));
+        assertEquals("1", result.getChildText("invalidMetadata"));
+        assertEquals("0", result.getChildText("doesNotValidate"));
+    }
+
+    /**
+     * First run of the harvester (no previous result) on a folder with one invalid file, for a record that
+     * this harvester already has in the catalogue.
+     */
+    private Element harvestFolderWithAnInvalidFile(IMetadataManager metadataManager, HarvestValidationEnum validation,
+                                                         boolean saveValidationStatus) throws Exception {
+        Path file = folder.newFile("record.xml").toPath();
+        Files.write(file, "<MD_Metadata/>".getBytes("UTF-8"));
+
+        Metadata existing = new Metadata();
+        existing.setId(Integer.parseInt(LOCAL_ID));
+        existing.getHarvestInfo().setUuid(HARVESTER_UUID);
+        existing.getDataInfo().setChangeDate(new ISODate("2020-01-01T00:00:00"));
+
+        DataManager dataMan = mock(DataManager.class);
+        when(dataMan.autodetectSchema(any(Element.class), any())).thenReturn("iso19139");
+        when(dataMan.extractUUID(any(), any())).thenReturn("uuid-1");
+        when(dataMan.getMetadataId("uuid-1")).thenReturn(LOCAL_ID);
+        when(dataMan.getMetadataSchema(LOCAL_ID)).thenReturn("iso19139");
+        IMetadataUtils metadataUtils = mock(IMetadataUtils.class);
+        when(metadataUtils.findOne(LOCAL_ID)).thenReturn(existing);
+        when(metadataManager.updateMetadata(any(), anyString(), any(Element.class), anyBoolean(), anyBoolean(), any(),
+            any(), anyBoolean(), any())).thenReturn(existing);
+        MetadataRepository metadataRepository = mock(MetadataRepository.class);
+        when(metadataRepository.findIdsBy(any())).thenReturn(Collections.singletonList(existing.getId()));
+
+        List<MetadataValidation> invalid = Arrays.asList(new MetadataValidation()
+            .setId(new MetadataValidationId(existing.getId(), "xsd"))
+            .setStatus(MetadataValidationStatus.INVALID));
+        IMetadataValidator validator = mock(IMetadataValidator.class);
+        when(validator.validateExternalMetadataStatus(any(), any(), any(), any())).thenReturn(Pair.read(invalid, false));
+
+        ServiceContext serviceContext = mock(ServiceContext.class);
+        when(serviceContext.getBean(DataManager.class)).thenReturn(dataMan);
+        when(serviceContext.getBean(IMetadataUtils.class)).thenReturn(metadataUtils);
+        when(serviceContext.getBean(IMetadataManager.class)).thenReturn(metadataManager);
+        when(serviceContext.getBean(IMetadataValidator.class)).thenReturn(validator);
+        when(serviceContext.getBean(MetadataRepository.class)).thenReturn(metadataRepository);
+        MetadataCategoryRepository categoryRepository = mock(MetadataCategoryRepository.class);
+        when(serviceContext.getBean(MetadataCategoryRepository.class)).thenReturn(categoryRepository);
+        GroupRepository groupRepository = mock(GroupRepository.class);
+        when(serviceContext.getBean(GroupRepository.class)).thenReturn(groupRepository);
+        OperationAllowedRepository operationAllowedRepository = mock(OperationAllowedRepository.class);
+        when(serviceContext.getBean(OperationAllowedRepository.class)).thenReturn(operationAllowedRepository);
+
+        LocalFilesystemParams localParams = new LocalFilesystemParams(mock(DataManager.class));
+        localParams.setUuid(HARVESTER_UUID);
+        localParams.setImportXslt("none");
+        localParams.setValidate(validation);
+        localParams.setSaveValidationStatus(saveValidationStatus);
+        localParams.directoryname = folder.getRoot().getPath();
+        localParams.checkFileLastModifiedForUpdate = true;
+        LocalFilesystemHarvester harvester = new LocalFilesystemHarvester() {
+            {
+                setContext(serviceContext);
+                params = localParams;
+            }
+        };
+
+        harvester.doHarvest(mock(Logger.class));
+
+        return harvester.getResult();
     }
 }
