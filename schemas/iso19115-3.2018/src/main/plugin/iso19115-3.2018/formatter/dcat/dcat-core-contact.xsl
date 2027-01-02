@@ -112,7 +112,7 @@
     <rdf:Description>
       <xsl:call-template name="rdf-object-ref-attribute"/>
 
-      <rdf:type rdf:resource="http://www.w3.org/2006/vcard/ns#Organization"/>
+      <rdf:type rdf:resource="http://www.w3.org/2006/vcard/ns#{if ($isindividual) then 'Individual' else 'Organization'}"/>
 
       <xsl:for-each select="$individualName">
         <xsl:call-template name="rdf-localised">
@@ -121,13 +121,9 @@
       </xsl:for-each>
 
       <xsl:for-each select="$organisation/cit:name">
-        <vcard:org>
-          <rdf:Description>
-            <xsl:call-template name="rdf-localised">
-              <xsl:with-param name="nodeName" select="'vcard:organisation-name'"/>
-            </xsl:call-template>
-          </rdf:Description>
-        </vcard:org>
+        <xsl:call-template name="rdf-localised">
+          <xsl:with-param name="nodeName" select="'vcard:organization-name'"/>
+        </xsl:call-template>
       </xsl:for-each>
 
 
@@ -191,7 +187,7 @@
                   select="if ($isindividual) then ancestor::cit:CI_Organisation else ."/>
     <xsl:variable name="orgReference"
                   as="xs:string?"
-                  select="gn-fn-dcat:rdf-object-ref($organisation)"/>
+                  select="$organisation/gn-fn-dcat:rdf-object-ref(.)"/>
     <xsl:variable name="reference"
                   as="xs:string?"
                   select="if ($isindividual)
@@ -211,18 +207,20 @@
               <xsl:with-param name="nodeName" select="'foaf:name'"/>
             </xsl:call-template>
           </xsl:for-each>
-          <org:memberOf>
-            <xsl:for-each select="$organisation/cit:name">
+          <xsl:for-each select="$organisation[cit:name or normalize-space($orgReference)]">
+            <org:memberOf>
               <foaf:Organization>
                 <xsl:call-template name="rdf-object-ref-attribute">
-                  <xsl:with-param name="reference" select="$reference"/>
+                  <xsl:with-param name="reference" select="$orgReference"/>
                 </xsl:call-template>
-                <xsl:call-template name="rdf-localised">
-                  <xsl:with-param name="nodeName" select="'foaf:name'"/>
-                </xsl:call-template>
+                <xsl:for-each select="cit:name">
+                  <xsl:call-template name="rdf-localised">
+                    <xsl:with-param name="nodeName" select="'foaf:name'"/>
+                  </xsl:call-template>
+                </xsl:for-each>
               </foaf:Organization>
-            </xsl:for-each>
-          </org:memberOf>
+            </org:memberOf>
+          </xsl:for-each>
         </xsl:when>
         <xsl:otherwise>
           <xsl:for-each select="$organisation/cit:name">

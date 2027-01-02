@@ -88,13 +88,9 @@
             <dcat:contactPoint>
                <rdf:Description>
                   <rdf:type rdf:resource="http://www.w3.org/2006/vcard/ns#Organization"/>
-                  <vcard:org>
-                     <rdf:Description>
-                        <vcard:organisation-name xml:lang="fr">Direction de la gestion des informations territoriales (SPW - Territoire, Logement,
+                  <vcard:organization-name xml:lang="fr">Direction de la gestion des informations territoriales (SPW - Territoire, Logement,
               Patrimoine, Énergie - Département de l'Aménagement du territoire et de l'Urbanisme - Direction de la
-              gestion des informations territoriales)</vcard:organisation-name>
-                     </rdf:Description>
-                  </vcard:org>
+              gestion des informations territoriales)</vcard:organization-name>
                   <vcard:hasEmail rdf:resource="mailto:donnees.dgo4@spw.wallonie.be"/>
                </rdf:Description>
             </dcat:contactPoint>
@@ -188,40 +184,28 @@
       <dcat:contactPoint>
          <rdf:Description>
             <rdf:type rdf:resource="http://www.w3.org/2006/vcard/ns#Organization"/>
-            <vcard:org>
-               <rdf:Description>
-                  <vcard:organisation-name xml:lang="fr">Helpdesk carto du SPW (SPW - Secrétariat général - SPW Digital - Département de la
-                  Géomatique - Direction de l'Intégration des géodonnées)</vcard:organisation-name>
-               </rdf:Description>
-            </vcard:org>
+            <vcard:organization-name xml:lang="fr">Helpdesk carto du SPW (SPW - Secrétariat général - SPW Digital - Département de la
+                  Géomatique - Direction de l'Intégration des géodonnées)</vcard:organization-name>
             <vcard:hasEmail rdf:resource="mailto:helpdesk.carto@spw.wallonie.be"/>
          </rdf:Description>
       </dcat:contactPoint>
       <geodcatap:custodian>
          <rdf:Description>
-            <rdf:type rdf:resource="http://www.w3.org/2006/vcard/ns#Organization"/>
+            <rdf:type rdf:resource="http://www.w3.org/2006/vcard/ns#Individual"/>
             <vcard:fn xml:lang="fr">Thierry Berthet</vcard:fn>
-            <vcard:org>
-               <rdf:Description>
-                  <vcard:organisation-name xml:lang="fr">Direction du Développement territorial (SPW - Territoire, Logement, Patrimoine,
+            <vcard:organization-name xml:lang="fr">Direction du Développement territorial (SPW - Territoire, Logement, Patrimoine,
                   Énergie - Département de l'Aménagement du territoire et de l'Urbanisme - Direction du Développement
-                  territorial)</vcard:organisation-name>
-               </rdf:Description>
-            </vcard:org>
+                  territorial)</vcard:organization-name>
             <vcard:hasEmail rdf:resource="mailto:developpement.territorial@spw.wallonie.be"/>
          </rdf:Description>
       </geodcatap:custodian>
       <geodcatap:custodian>
          <rdf:Description rdf:about="https://orcid.org/jb98765">
-            <rdf:type rdf:resource="http://www.w3.org/2006/vcard/ns#Organization"/>
+            <rdf:type rdf:resource="http://www.w3.org/2006/vcard/ns#Individual"/>
             <vcard:fn xml:lang="fr">Jean Berthet</vcard:fn>
-            <vcard:org>
-               <rdf:Description>
-                  <vcard:organisation-name xml:lang="fr">Direction du Développement territorial (SPW - Territoire, Logement, Patrimoine,
+            <vcard:organization-name xml:lang="fr">Direction du Développement territorial (SPW - Territoire, Logement, Patrimoine,
                   Énergie - Département de l'Aménagement du territoire et de l'Urbanisme - Direction du Développement
-                  territorial)</vcard:organisation-name>
-               </rdf:Description>
-            </vcard:org>
+                  territorial)</vcard:organization-name>
             <vcard:hasEmail rdf:resource="mailto:jean.b@spw.org"/>
          </rdf:Description>
       </geodcatap:custodian>
